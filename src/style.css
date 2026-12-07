@@ -211,3 +211,8 @@ button { font: inherit; }
   .dialogue-card { padding:17px; }
   #mobile-talk { background:rgba(91,119,151,.7); }
 }
+
+
+/* STEP 17: dungeon region presentation */
+.scene-label.dungeon b { color:#c6d9ff; }
+.npc-prompt { border-color:rgba(135,225,235,.55); box-shadow:0 0 22px rgba(74,195,210,.14); }
