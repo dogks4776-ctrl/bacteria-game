@@ -26,8 +26,8 @@ app.innerHTML = `
           <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
-      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">Q</span> ロックオン <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-lock">ロック</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button><button id="mobile-talk">会話</button></div></div>
+      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">F</span> 受け流し <span class="key">Q</span> ロックオン <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-lock">ロック</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button><button id="mobile-parry">受け流し</button><button id="mobile-talk">会話</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -463,6 +463,8 @@ let comboBuffer = 0;
 let comboQueued = false;
 let dodgeTime = 0;
 let dodgeCooldown = 0;
+let parryTime = 0;
+let parryCooldown = 0;
 const dodgeDirection = new THREE.Vector3();
 let dodgeTrailClock=0;
 let dodgeAfterimages=[];
@@ -1107,6 +1109,28 @@ function updatePlayerHealth() {
   document.querySelector('#player-hp-text').textContent = `${Math.ceil(playerHp)} / ${playerMaxHp}`;
   document.querySelector('#player-hp-fill').classList.toggle('low', playerHp / playerMaxHp <= 0.3);
 }
+function triggerParry() {
+  if (parryCooldown > 0 || respawnTimer > 0) return;
+  parryTime = 0.26;
+  parryCooldown = 0.62;
+  document.querySelector('#combat-message').textContent = '受け流しの構え！攻撃が届く瞬間に合わせよう';
+}
+function tryPerfectParry(enemy) {
+  if (parryTime <= 0) return false;
+  const data = enemy.userData;
+  parryTime = 0;
+  data.stunTime = Math.max(data.stunTime || 0, data.isBoss ? 0.42 : 0.9);
+  data.windup = 0;
+  const away = enemy.position.clone().sub(player.position).setY(0).normalize();
+  data.knockback.addScaledVector(away, data.isBoss ? 2.2 : 5.2);
+  data.hitReact = 0.34;
+  data.flashColor = '#fff0a6';
+  addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0, 1.25, 0)), '#fff0a6', 1.05);
+  cameraShake = Math.max(cameraShake, 0.28);
+  cameraPulse = Math.max(cameraPulse, 2.5);
+  document.querySelector('#combat-message').textContent = data.isBoss ? 'ジャスト受け流し！守護者がひるんだ！' : 'ジャスト受け流し！反撃のチャンス！';
+  return true;
+}
 function damagePlayer(amount) {
   if (respawnTimer > 0 || dodgeTime > 0) return;
   playerHp = Math.max(0, playerHp - Math.max(1, amount - playerStats.vitality * 1.5 - armorCatalog[equippedArmor].defense));
@@ -1313,6 +1337,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && e.code === 'Digit2') castSpell('ice');
   if (!e.repeat && e.code === 'Digit3') castSpell('lightning');
   if ((e.code === 'KeyK' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerDodge();
+  if (e.code === 'KeyF' && !e.repeat) triggerParry();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
@@ -1323,6 +1348,7 @@ document.querySelector('#dialogue-close').addEventListener('click',closeNpcDialo
 document.querySelector('#dialogue-modal').addEventListener('click',e=>{if(e.target.id==='dialogue-modal')closeNpcDialogue();});
 document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
 document.querySelector('#mobile-attack').addEventListener('pointerdown', triggerAttack);
+document.querySelector('#mobile-parry').addEventListener('pointerdown', triggerParry);
 document.querySelector('#spell-fire').addEventListener('click',()=>castSpell('fire'));
 document.querySelector('#spell-ice').addEventListener('click',()=>castSpell('ice'));
 document.querySelector('#spell-lightning').addEventListener('click',()=>castSpell('lightning'));
@@ -1444,6 +1470,8 @@ function updateMinimap(dt) {
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  parryTime = Math.max(0, parryTime - dt);
+  parryCooldown = Math.max(0, parryCooldown - dt);
   saveClock+=dt;
   if(saveClock>=5){saveClock=0;saveGame(false);}
   updateMinimap(dt);
@@ -1678,15 +1706,15 @@ function animate() {
           spawnEnemyImpactWave(enemy,radius,phaseTwo?'#b7a6ff':'#78f5e8',duration);
           cameraShake=Math.max(cameraShake,phaseTwo?.3:.2);
           if(phaseTwo) {
-            if(distance<radius && dodgeTime<=0) damagePlayer(28);
+            if(distance<radius && dodgeTime<=0 && !tryPerfectParry(enemy)) damagePlayer(28);
             const burst=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),new THREE.MeshBasicMaterial({color:'#a8a0ff',wireframe:true,transparent:true,opacity:.9}));
             burst.position.copy(enemy.position).add(new THREE.Vector3(0,2.1,0)); scene.add(burst);
             const burstStart=clock.elapsedTime;
             const burstAnim=()=>{const t=(clock.elapsedTime-burstStart)/.6;if(t>=1){scene.remove(burst);burst.geometry.dispose();burst.material.dispose();return;}burst.position.y+=.035;burst.scale.setScalar(1+t*3);burst.material.opacity=.9*(1-t);requestAnimationFrame(burstAnim);};requestAnimationFrame(burstAnim);
-          } else if(distance<radius && dodgeTime<=0) damagePlayer(22);
+          } else if(distance<radius && dodgeTime<=0 && !tryPerfectParry(enemy)) damagePlayer(22);
         } else {
           spawnEnemyImpactWave(enemy,2.6,'#ff9b65',.34);
-          if(distance<1.9 && dodgeTime<=0){damagePlayer(12);cameraShake=Math.max(cameraShake,.2);}
+          if(distance<1.9 && dodgeTime<=0 && !tryPerfectParry(enemy)){damagePlayer(12);cameraShake=Math.max(cameraShake,.2);}
         }
       }
     } else {
