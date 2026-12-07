@@ -22,8 +22,8 @@ app.innerHTML = `
           <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
-      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替</div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button></div></div>
+      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃</div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -143,6 +143,37 @@ for (const side of [-1, 1]) {
   legPivots.push(hip);
   lowerLegPivots.push(knee);
 }
+// Starter sword attached to the right hand.
+const sword = new THREE.Group();
+const swordMetal = new THREE.MeshStandardMaterial({ color: '#c9e8f2', metalness: 0.82, roughness: 0.2, emissive: '#254b60', emissiveIntensity: 0.25 });
+const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.34, 8), new THREE.MeshStandardMaterial({ color: '#76523b', roughness: 0.8 }));
+grip.rotation.z = Math.PI / 2; grip.position.set(0, -0.43, 0.02); sword.add(grip);
+const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.12), new THREE.MeshStandardMaterial({ color: '#c5a66a', metalness: 0.7, roughness: 0.3 }));
+guard.position.set(0, -0.24, 0.02); sword.add(guard);
+const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.055), swordMetal);
+blade.position.set(0, 0.27, 0.02); sword.add(blade);
+const tip = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.28, 4), swordMetal);
+tip.position.set(0, 0.87, 0.02); tip.rotation.y = Math.PI / 4; sword.add(tip);
+sword.position.set(0, -0.48, 0.04);
+forearmPivots[1].add(sword);
+const slashEffect = new THREE.Mesh(
+  new THREE.TorusGeometry(1.05, 0.055, 8, 32, Math.PI * 0.9),
+  new THREE.MeshBasicMaterial({ color: '#9beaff', transparent: true, opacity: 0, depthWrite: false })
+);
+slashEffect.rotation.set(Math.PI / 2, 0, -0.45);
+slashEffect.position.y = 1.15;
+slashEffect.visible = false;
+player.add(slashEffect);
+let attackTime = 0;
+let attackCooldown = 0;
+function triggerAttack() {
+  if (attackCooldown > 0) return;
+  attackTime = 0.34;
+  attackCooldown = 0.58;
+  slashEffect.visible = true;
+  slashEffect.material.opacity = 0.9;
+}
+
 player.position.set(0, 0, 1.8);
 scene.add(player);
 
@@ -221,11 +252,13 @@ const keys = new Set();
 window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') toggleCamera();
+  if (e.code === 'KeyJ' && !e.repeat) triggerAttack();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
+document.querySelector('#mobile-attack').addEventListener('pointerdown', triggerAttack);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
 let joystickPointer = null;
@@ -308,6 +341,18 @@ function animate() {
     const angleDelta = Math.atan2(Math.sin(targetRotation - player.rotation.y), Math.cos(targetRotation - player.rotation.y));
     player.rotation.y += angleDelta * (1 - Math.exp(-14 * dt));
   }
+  attackCooldown = Math.max(0, attackCooldown - dt);
+  if (attackTime > 0) {
+    attackTime = Math.max(0, attackTime - dt);
+    const progress = 1 - attackTime / 0.34;
+    const swing = Math.sin(progress * Math.PI);
+    armPivots[1].rotation.x = -1.1 + swing * 1.9;
+    armPivots[1].rotation.z = -0.45 - swing * 0.35;
+    forearmPivots[1].rotation.x = -0.8 + swing * 1.1;
+    slashEffect.material.opacity = Math.max(0, Math.sin(progress * Math.PI) * 0.9);
+    slashEffect.scale.setScalar(0.75 + swing * 0.45);
+    if (attackTime === 0) slashEffect.visible = false;
+  }
   const moving = smoothedSpeed > 0.12 && grounded;
   if (moving) locomotionPhase += dt * (5.5 + smoothedSpeed * 1.2);
   const stride = moving ? Math.sin(locomotionPhase) : 0;
@@ -317,6 +362,7 @@ function animate() {
     lowerLegPivots[i].rotation.x = Math.max(0, -stride * (i === 0 ? 1 : -1)) * 0.85;
   });
   armPivots.forEach((pivot, i) => {
+    if (i === 1 && attackTime > 0) return;
     pivot.rotation.x = -stride * 0.48 * (i === 0 ? 1 : -1) - 0.12;
     forearmPivots[i].rotation.x = -0.18 - Math.max(0, stride2) * 0.28;
   });
@@ -328,7 +374,7 @@ function animate() {
   if (player.position.y <= 0) { player.position.y = 0; jumpVelocity = 0; grounded = true; }
   const jumpPose = grounded ? 0 : THREE.MathUtils.clamp(jumpVelocity * 0.09, -0.55, 0.55);
   legPivots.forEach((pivot, i) => { pivot.rotation.x += (jumpPose * (i === 0 ? -0.55 : -0.55) - pivot.rotation.x) * Math.min(1, dt * 9); });
-  armPivots.forEach((pivot, i) => { pivot.rotation.z = (i === 0 ? -1 : 1) * (moving ? 0.04 : 0.015); });
+  armPivots.forEach((pivot, i) => { if (!(i === 1 && attackTime > 0)) pivot.rotation.z = (i === 0 ? -1 : 1) * (moving ? 0.04 : 0.015); });
   const target = player.position.clone().add(new THREE.Vector3(0, cameraMode === 'FPS' ? 2.0 : 1.3, 0));
   const distance = cameraMode === 'FPS' ? 0.12 : 7.5;
   const desired = target.clone().add(new THREE.Vector3(Math.sin(yaw) * distance, Math.sin(pitch) * distance + (cameraMode === 'FPS' ? 0 : 2.0), Math.cos(yaw) * distance));
