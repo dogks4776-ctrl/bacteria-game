@@ -191,3 +191,23 @@ button { font: inherit; }
 .quest-status.done { color:#9fe2bd; background:rgba(77,170,123,.2); }
 .quest-progress { height:5px; margin:9px 0 4px; overflow:hidden; border-radius:8px; background:rgba(255,255,255,.12); }
 .quest-progress span { display:block; height:100%; border-radius:8px; background:linear-gradient(90deg,#8d75d7,#76c6db); transition:width .25s ease; }
+
+
+.npc-prompt { position:absolute; left:50%; bottom:17%; transform:translate(-50%,10px); padding:9px 15px; border:1px solid rgba(230,214,170,.35); border-radius:7px; color:#fff4d5; background:rgba(20,29,38,.82); font-size:12px; letter-spacing:.04em; opacity:0; pointer-events:none; transition:opacity .18s,transform .18s; z-index:8; }
+.npc-prompt.visible { opacity:1; transform:translate(-50%,0); }
+.dialogue-modal { position:absolute; inset:0; z-index:30; display:none; align-items:flex-end; justify-content:center; padding:24px; background:rgba(8,13,20,.48); }
+.dialogue-modal.visible { display:flex; }
+.dialogue-card { width:min(520px,100%); padding:22px; border:1px solid rgba(204,220,235,.22); border-radius:14px; color:#eaf2fa; background:linear-gradient(145deg,rgba(30,43,57,.97),rgba(16,25,37,.98)); box-shadow:0 18px 55px rgba(0,0,0,.35); }
+.dialogue-kicker { color:#a9c4dc; font-size:9px; letter-spacing:.2em; }
+.dialogue-card h2 { margin:7px 0 10px; font-size:21px; }
+.dialogue-card p { margin:0 0 16px; color:#c5d1de; font-size:13px; line-height:1.8; }
+.dialogue-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.dialogue-actions button,.dialogue-close { padding:9px 12px; border:1px solid rgba(150,190,220,.32); border-radius:7px; color:#edf7ff; background:rgba(78,123,159,.28); font:inherit; font-size:11px; cursor:pointer; }
+.dialogue-close { margin-top:14px; color:#aebdca; background:rgba(255,255,255,.06); }
+.dialogue-note { color:#d4c6a8; font-size:11px; padding:8px 0; }
+@media(max-width:700px) {
+  .npc-prompt { bottom:23%; font-size:11px; white-space:nowrap; }
+  .dialogue-modal { padding:12px; }
+  .dialogue-card { padding:17px; }
+  #mobile-talk { background:rgba(91,119,151,.7); }
+}
