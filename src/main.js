@@ -221,7 +221,7 @@ function createCaveEnemy(x,z,index) {
   barFill.position.set(0,2.35,.04); enemy.add(barFill);
   enemy.position.set(x,0,z);
   enemy.userData={hp:125,maxHp:125,alive:true,body,head,barFill,hitFlash:0,phase:index*1.3,attackCooldown:1+index*.4,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b0fff0'};
-  scene.add(enemy); enemies.push(enemy);
+  scene.add(enemy); enemies.push(enemy); return enemy;
 }
 
 
@@ -453,7 +453,7 @@ function closeNpcDialogue() {
 function interactWithNpc() {
   if(dialogueOpen) return;
   if(nearbyNpc) { openNpcDialogue(nearbyNpc); return; }
-  if(nearbyGate) { currentRegion='dungeon'; player.position.set(30,0,7.2); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='古代洞窟に入った！光る結晶に気をつけよう'; scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; return; }
+  if(nearbyGate) { resetDungeonEncounter(); currentRegion='dungeon'; player.position.set(30,0,7.2); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='古代洞窟に入った！守護者が再び目覚める…'; scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; return; }
   if(nearbyExit) { currentRegion='village'; player.position.set(0,0,-21.5); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='村へ戻った'; scene.background.set('#9ab7c4'); scene.fog.color.set('#9ab7c4'); document.querySelector('.scene-label span').textContent='VILLAGE 01'; document.querySelector('.scene-label b').textContent='はじまりの村'; }
 }
 function renderQuests() {
@@ -631,14 +631,29 @@ for (let index = 0; index < enemyPositions.length; index++) {
   scene.add(enemy);
   enemies.push(enemy);
 }
-createCaveEnemy(27.2,-2,1);
-createCaveEnemy(34,-4.5,2);
+const caveEnemyOne=createCaveEnemy(27.2,-2,1);
+const caveEnemyTwo=createCaveEnemy(34,-4.5,2);
 const caveBoss=createCaveBoss();
+function resetDungeonEncounter() {
+  for(const [enemy,x,z] of [[caveEnemyOne,27.2,-2],[caveEnemyTwo,34,-4.5]]) {
+    const d=enemy.userData; enemy.position.set(x,0,z); enemy.visible=true;
+    d.alive=true; d.hp=d.maxHp; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=1.2;
+    d.body.scale.set(1,1,1); d.body.position.z=0; d.barFill.scale.x=1; d.barFill.position.x=0;
+  }
+  const d=caveBoss.userData; caveBoss.position.set(30,0,-7.3); caveBoss.visible=true;
+  d.alive=true; d.hp=d.maxHp; d.bossPhase=1; d.attackPattern=0; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=2.2;
+  d.body.scale.set(1,1,1); d.body.position.z=0; d.core.scale.setScalar(1); d.core.material.emissiveIntensity=2.1;
+  d.barFill.scale.x=1; d.barFill.position.x=0;
+  document.querySelector('#boss-hp-fill').style.width='100%';
+  document.querySelector('#boss-hp-text').textContent='900 / 900';
+  document.querySelector('#boss-phase-label').textContent='PHASE 1 · ANCIENT GUARDIAN';
+  document.querySelector('#boss-hud').classList.remove('visible');
+}
 
 const dungeonClearModal=document.createElement('section');
 dungeonClearModal.className='dungeon-clear-modal';
 dungeonClearModal.id='dungeon-clear-modal';
-dungeonClearModal.innerHTML=`<div class="clear-card"><p class="clear-eyebrow">DUNGEON COMPLETE</p><div class="clear-emblem">✦</div><h2>ダンジョンクリア！</h2><p class="clear-boss-name">古代結晶の守護者を撃破</p><div class="clear-rewards"><b>クリア報酬</b><div>✧ アーケインロッド ×1</div><div>✧ ヒールポーション ×3</div><div>✧ EXP +300</div></div><button id="clear-return">村へ戻る</button></div>`;
+dungeonClearModal.innerHTML=`<div class="clear-card"><p class="clear-eyebrow">DUNGEON COMPLETE</p><div class="clear-emblem">✦</div><h2>ダンジョンクリア！</h2><p class="clear-boss-name">古代結晶の守護者を撃破</p><div class="clear-rewards"><b>クリア報酬</b><div>✧ アーケインロッド ×1</div><div>✧ ヒールポーション ×3</div><div>✧ EXP +300</div></div><button id="clear-return">村へ戻る（再挑戦可能）</button></div>`;
 document.body.append(dungeonClearModal);
 document.querySelector('#clear-return').addEventListener('click',()=>{
   dungeonClearModal.classList.remove('visible');
