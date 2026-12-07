@@ -377,6 +377,39 @@ robeShoulders.position.y=1.62; robeShoulders.scale.set(1.2,.55,.8); armorVisuals
 const mysticEmblem=new THREE.Mesh(new THREE.OctahedronGeometry(.16,1),new THREE.MeshStandardMaterial({color:'#d8c4ff',emissive:'#a17bff',emissiveIntensity:1.2}));
 mysticEmblem.position.set(0,1.35,.43); armorVisuals.mystic.add(mysticEmblem);
 player.add(armorVisuals.guardian,armorVisuals.mystic);
+
+// STEP 26: modular helmet, gloves and boots cosmetics.
+const cosmeticGear={helmet:new THREE.Group(),gloves:new THREE.Group(),boots:new THREE.Group()};
+const ironGearMat=new THREE.MeshStandardMaterial({color:'#8499aa',metalness:.78,roughness:.28});
+const leatherGearMat=new THREE.MeshStandardMaterial({color:'#60483b',roughness:.82});
+const cyanGearMat=new THREE.MeshStandardMaterial({color:'#83e8e2',emissive:'#2b9997',emissiveIntensity:.8,metalness:.35});
+const ironCap=new THREE.Mesh(new THREE.SphereGeometry(.335,18,12,0,Math.PI*2,0,Math.PI*.56),ironGearMat);
+ironCap.position.y=2.12; cosmeticGear.helmet.add(ironCap);
+const helmetRidge=new THREE.Mesh(new THREE.BoxGeometry(.09,.28,.12),goldTrim);
+helmetRidge.position.set(0,2.39,.02); cosmeticGear.helmet.add(helmetRidge);
+for(const side of [-1,1]){
+  const glove=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),leatherGearMat);
+  glove.position.set(side*.56,1.13,.02); cosmeticGear.gloves.add(glove);
+  const gloveCuff=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.13,12),goldTrim);
+  gloveCuff.position.set(side*.56,1.27,.02); cosmeticGear.gloves.add(gloveCuff);
+  const boot=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.28,4,8),leatherGearMat);
+  boot.position.set(side*.22,.19,.055); boot.scale.set(1,1,.9); cosmeticGear.boots.add(boot);
+  const bootTrim=new THREE.Mesh(new THREE.TorusGeometry(.14,.025,6,14),cyanGearMat);
+  bootTrim.position.set(side*.22,.31,.055); bootTrim.rotation.x=Math.PI/2; cosmeticGear.boots.add(bootTrim);
+}
+player.add(cosmeticGear.helmet,cosmeticGear.gloves,cosmeticGear.boots);
+const cosmeticSelections={helmet:'none',gloves:'none',boots:'none'};
+function applyCosmeticGear(){
+  cosmeticGear.helmet.visible=cosmeticSelections.helmet!=='none';
+  cosmeticGear.gloves.visible=cosmeticSelections.gloves!=='none';
+  cosmeticGear.boots.visible=cosmeticSelections.boots!=='none';
+  if(cosmeticSelections.helmet==='circlet'){
+    ironCap.visible=false; helmetRidge.visible=false;
+  }else{ironCap.visible=true;helmetRidge.visible=true;}
+  const isIron=cosmeticSelections.gloves==='iron'||cosmeticSelections.boots==='iron';
+  leatherGearMat.color.set(isIron?'#8499aa':'#60483b');
+  leatherGearMat.metalness=isIron?.72:0;
+}
 function applyEquipmentAppearance(){
   sword.visible=equippedWeapon!=='arcane';
   weaponStyleGroup.visible=equippedWeapon==='arcane';
@@ -392,6 +425,7 @@ function applyEquipmentAppearance(){
   armorVisuals.mystic.visible=equippedArmor==='mystic';
   bodyMat.color.set(equippedArmor==='mystic'?'#bba6dc':'#d9e4ec');
   limbMat.color.set(equippedArmor==='guardian'?'#71889b':'#34465a');
+  applyCosmeticGear();
 }
 
 const slashEffect = new THREE.Mesh(
@@ -875,6 +909,12 @@ creator.innerHTML = `
     <select id="face-shape" class="creator-select"><option value="oval">たまご型</option><option value="round">丸型</option><option value="angular">シャープ型</option></select>
     <div class="creator-section-title">表情</div>
     <select id="face-expression" class="creator-select"><option value="calm">自然</option><option value="happy">笑顔</option><option value="serious">真剣</option></select>
+    <div class="creator-section-title">ヘルメット</div>
+    <select id="cosmetic-helmet" class="creator-select"><option value="none">なし</option><option value="iron">アイアンヘルム</option><option value="circlet">魔法のサークレット</option></select>
+    <div class="creator-section-title">手袋</div>
+    <select id="cosmetic-gloves" class="creator-select"><option value="none">なし</option><option value="leather">レザーグローブ</option><option value="iron">アイアングローブ</option></select>
+    <div class="creator-section-title">ブーツ</div>
+    <select id="cosmetic-boots" class="creator-select"><option value="none">なし</option><option value="leather">レザーブーツ</option><option value="iron">アイアンブーツ</option></select>
     <div class="creator-section-title">体格</div>
     <select id="body-frame" class="creator-select"><option value="standard">標準</option><option value="compact">コンパクト</option><option value="broad">がっしり</option></select>
     <div class="creator-section-title">髪型</div>
@@ -957,6 +997,12 @@ const bodyFrames={
   compact:{torso:.92,shoulder:.44,arm:.94,hip:.2},
   broad:{torso:1.13,shoulder:.56,arm:1.08,hip:.25}
 };
+for(const slot of ['helmet','gloves','boots']){
+  creator.querySelector('#cosmetic-'+slot).addEventListener('change',e=>{
+    cosmeticSelections[slot]=e.target.value;
+    applyCosmeticGear();
+  });
+}
 creator.querySelector('#body-frame').addEventListener('change',e=>{
   const frame=bodyFrames[e.target.value]||bodyFrames.standard;
   torso.scale.x=frame.torso;
