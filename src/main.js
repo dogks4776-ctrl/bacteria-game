@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -200,8 +200,8 @@ const spellSpecs = {
 };
 const spellCooldowns = { fire: 0, ice: 0, lightning: 0 };
 function updateMana() {
-  document.querySelector('#player-mp-fill').style.width = `${playerMp}%`;
-  document.querySelector('#player-mp-text').textContent = `${Math.floor(playerMp)} / 100`;
+  document.querySelector('#player-mp-fill').style.width = `${playerMp / playerMaxMp * 100}%`;
+  document.querySelector('#player-mp-text').textContent = `${Math.floor(playerMp)} / ${playerMaxMp}`;
 }
 function castSpell(type) {
   const spec = spellSpecs[type];
@@ -315,17 +315,57 @@ for (let index = 0; index < enemyPositions.length; index++) {
 }
 let defeatCount = 0;
 let playerHp = 100;
+let playerLevel = 1;
+let playerXp = 0;
+let skillPoints = 0;
+const playerStats = { power: 0, vitality: 0, spirit: 0 };
+let playerAttackPower = 35;
+let playerMaxHp = 100;
+let playerMaxMp = 100;
+function xpNeeded() { return playerLevel * 100; }
+function updateProgression() {
+  document.querySelector('#level-label').textContent = `LEVEL ${playerLevel}`;
+  document.querySelector('#xp-label').textContent = `EXP ${playerXp} / ${xpNeeded()}`;
+  document.querySelector('#xp-fill').style.width = `${playerXp / xpNeeded() * 100}%`;
+  document.querySelector('#stat-points').textContent = `強化ポイント：${skillPoints}`;
+  document.querySelector('#stat-summary').textContent = `攻撃 ${playerStats.power} · 体力 ${playerStats.vitality} · 魔力 ${playerStats.spirit}`;
+  for(const id of ['power','vitality','spirit']) document.querySelector(`#stat-${id}`).disabled = skillPoints <= 0;
+}
+function gainExperience(amount) {
+  playerXp += amount;
+  let leveled = false;
+  while(playerXp >= xpNeeded()) {
+    playerXp -= xpNeeded();
+    playerLevel++;
+    skillPoints++;
+    leveled = true;
+    playerMaxHp = 100 + playerStats.vitality * 15 + (playerLevel - 1) * 5;
+    playerMaxMp = 100 + playerStats.spirit * 12 + (playerLevel - 1) * 3;
+    playerHp = Math.min(playerMaxHp, playerHp + 25);
+    playerMp = Math.min(playerMaxMp, playerMp + 25);
+  }
+  updateProgression(); updatePlayerHealth(); updateMana();
+  if(leveled) document.querySelector('#combat-message').textContent = `LEVEL UP！レベル ${playerLevel} になった！`;
+}
+function spendStat(stat) {
+  if(skillPoints<=0 || !Object.hasOwn(playerStats,stat)) return;
+  skillPoints--; playerStats[stat]++;
+  if(stat==='power') playerAttackPower += 8;
+  if(stat==='vitality') { playerMaxHp += 15; playerHp=Math.min(playerMaxHp,playerHp+15); }
+  if(stat==='spirit') { playerMaxMp += 12; playerMp=Math.min(playerMaxMp,playerMp+12); }
+  updateProgression(); updatePlayerHealth(); updateMana();
+}
 let respawnTimer = 0;
 let damageFlash = 0;
 let attackHitDone = false;
 function updatePlayerHealth() {
-  document.querySelector('#player-hp-fill').style.width = `${playerHp}%`;
-  document.querySelector('#player-hp-text').textContent = `${playerHp} / 100`;
+  document.querySelector('#player-hp-fill').style.width = `${playerHp / playerMaxHp * 100}%`;
+  document.querySelector('#player-hp-text').textContent = `${Math.ceil(playerHp)} / ${playerMaxHp}`;
   document.querySelector('#player-hp-fill').classList.toggle('low', playerHp <= 30);
 }
 function damagePlayer(amount) {
   if (respawnTimer > 0 || dodgeTime > 0) return;
-  playerHp = Math.max(0, playerHp - amount);
+  playerHp = Math.max(0, playerHp - Math.max(1, amount - playerStats.vitality * 1.5));
   damageFlash = 0.22;
   updatePlayerHealth();
   if (playerHp <= 0) {
@@ -344,7 +384,7 @@ function hitEnemies() {
     if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
     toEnemy.normalize();
     if (facing.dot(toEnemy) < 0.15) continue;
-    enemy.userData.hp = Math.max(0, enemy.userData.hp - 35);
+    enemy.userData.hp = Math.max(0, enemy.userData.hp - playerAttackPower);
     enemy.userData.hitFlash = 0.18;
     enemy.userData.barFill.scale.x = Math.max(0.001, enemy.userData.hp / enemy.userData.maxHp);
     enemy.userData.barFill.position.x = -0.43 * (1 - enemy.userData.hp / enemy.userData.maxHp);
@@ -352,6 +392,7 @@ function hitEnemies() {
       enemy.userData.alive = false;
       enemy.visible = false;
       defeatCount++;
+      gainExperience(50);
       document.querySelector('#defeat-count').textContent = defeatCount;
       document.querySelector('#combat-message').textContent = defeatCount === 3 ? '訓練完了！すべての敵を倒した！' : '敵を撃破！次の敵を探そう';
     } else {
@@ -453,6 +494,9 @@ document.querySelector('#mobile-attack').addEventListener('pointerdown', trigger
 document.querySelector('#spell-fire').addEventListener('click',()=>castSpell('fire'));
 document.querySelector('#spell-ice').addEventListener('click',()=>castSpell('ice'));
 document.querySelector('#spell-lightning').addEventListener('click',()=>castSpell('lightning'));
+document.querySelector('#stat-power').addEventListener('click',()=>spendStat('power'));
+document.querySelector('#stat-vitality').addEventListener('click',()=>spendStat('vitality'));
+document.querySelector('#stat-spirit').addEventListener('click',()=>spendStat('spirit'));
 document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
@@ -514,7 +558,7 @@ resize();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
-  playerMp = Math.min(maxPlayerMp,playerMp+7*dt); updateMana();
+  playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -634,7 +678,7 @@ function animate() {
   if (respawnTimer > 0) {
     respawnTimer = Math.max(0, respawnTimer - dt);
     if (respawnTimer === 0) {
-      playerHp = 100;
+      playerHp = playerMaxHp;
       updatePlayerHealth();
       player.position.set(0, 0, 1.8);
       velocity.set(0, 0, 0);
@@ -652,6 +696,7 @@ function animate() {
 }
 updatePlayerHealth();
 updateMana();
+updateProgression();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
