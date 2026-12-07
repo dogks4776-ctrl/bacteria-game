@@ -263,6 +263,17 @@ for(const side of [-1,1]){
   const iris=new THREE.Mesh(new THREE.SphereGeometry(.036,12,10),irisMat);
   iris.position.set(side*.115,2.075,.307); iris.scale.z=.45; player.add(iris); eyes.push(iris);
 }
+const browMat=new THREE.MeshStandardMaterial({color:'#49372f',roughness:.8});
+const brows=[];
+for(const side of [-1,1]){
+  const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.105,3,7),browMat);
+  brow.position.set(side*.115,2.17,.292);
+  brow.rotation.z=side*-.08;
+  player.add(brow); brows.push(brow);
+}
+const mouthMat=new THREE.MeshStandardMaterial({color:'#985d60',roughness:.75});
+const mouth=new THREE.Mesh(new THREE.SphereGeometry(.025,12,8),mouthMat);
+mouth.position.set(0,1.965,.302); mouth.scale.set(1.8,.55,.35); player.add(mouth);
 const hairStyles={short:new THREE.Group(),spiky:new THREE.Group(),long:new THREE.Group()};
 const hairMat=darkMat;
 const spikePositions=[[-.18,2.34,.02],[0,2.4,.02],[.18,2.34,.02],[-.08,2.38,.13],[.1,2.38,.13]];
@@ -862,6 +873,8 @@ creator.innerHTML = `
     </div>
     <div class="creator-section-title">顔の形</div>
     <select id="face-shape" class="creator-select"><option value="oval">たまご型</option><option value="round">丸型</option><option value="angular">シャープ型</option></select>
+    <div class="creator-section-title">表情</div>
+    <select id="face-expression" class="creator-select"><option value="calm">自然</option><option value="happy">笑顔</option><option value="serious">真剣</option></select>
     <div class="creator-section-title">体格</div>
     <select id="body-frame" class="creator-select"><option value="standard">標準</option><option value="compact">コンパクト</option><option value="broad">がっしり</option></select>
     <div class="creator-section-title">髪型</div>
@@ -928,6 +941,16 @@ creator.querySelector('#face-shape').addEventListener('change',e=>{
   const shape=faceShapes[e.target.value]||faceShapes.oval;
   head.scale.set(...shape);
   eyes.forEach((eye,index)=>{eye.position.x=(index===0?-.115:.115)*shape[0];});
+  brows.forEach((brow,index)=>{brow.position.x=(index===0?-.115:.115)*shape[0];});
+});
+creator.querySelector('#face-expression').addEventListener('change',e=>{
+  const expression=e.target.value;
+  brows.forEach((brow,index)=>{
+    brow.rotation.z=expression==='serious'?(index===0?-.34:.34):(index===0?-.08:.08);
+    brow.position.y=expression==='happy'?2.18:2.17;
+  });
+  mouth.scale.set(1.8,expression==='happy'?1.15:.55,.35);
+  mouth.position.y=expression==='happy'?1.96:1.965;
 });
 const bodyFrames={
   standard:{torso:1,shoulder:.48,arm:1,hip:.22},
