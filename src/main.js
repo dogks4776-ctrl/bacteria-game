@@ -1305,7 +1305,7 @@ function animate() {
     lowerLegPivots[i].rotation.x=THREE.MathUtils.damp(lowerLegPivots[i].rotation.x,Math.max(0,-stride*side)*(.62+runIntensity*.3),13,dt);
   });
   armPivots.forEach((pivot,i)=>{
-    if(i===1&&attackTime>0)return;
+    if(i===1&&(attackTime>0||castVisualTime>0))return;
     pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,-stride*(.42+runIntensity*.18)*(i===0?1:-1)-.12,13,dt);
     forearmPivots[i].rotation.x=THREE.MathUtils.damp(forearmPivots[i].rotation.x,-.16-Math.max(0,stride2)*.3,12,dt);
   });
