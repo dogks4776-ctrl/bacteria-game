@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>VILLAGE 01</span><b>はじまりの村</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button><button id="quest-open" class="inventory-open quest-open">クエスト一覧</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section>
+      <div id="scene" class="scene"></div><div id="boss-hud" class="boss-hud"><div class="boss-heading"><span>ANCIENT GUARDIAN</span><b id="boss-hp-text">900 / 900</b></div><strong>古代結晶の守護者</strong><div class="boss-health-track"><i id="boss-hp-fill"></i></div></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button><button id="quest-open" class="inventory-open quest-open">クエスト一覧</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section>
 <section id="quest-modal" class="inventory-modal"><div class="inventory-window quest-window"><header><div><small>ADVENTURE LOG</small><h2>クエスト</h2></div><button id="quest-close" aria-label="閉じる">×</button></header><div id="quest-list" class="quest-list"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
 <div id="npc-prompt" class="npc-prompt">Eキーで話しかける</div>
 <section id="dialogue-modal" class="dialogue-modal"><div class="dialogue-card"><div class="dialogue-kicker">FIELD NPC</div><h2 id="dialogue-name">旅の案内人</h2><p id="dialogue-text"></p><div id="dialogue-actions" class="dialogue-actions"></div><button id="dialogue-close" class="dialogue-close">閉じる</button></div></section>
@@ -169,6 +169,39 @@ exitRing.position.set(0,2,0); caveExit.add(exitRing);
 const exitDisk=new THREE.Mesh(new THREE.CircleGeometry(1.48,40),new THREE.MeshBasicMaterial({color:'#65d9e8',transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
 exitDisk.position.z=-.03; exitDisk.position.y=2; caveExit.add(exitDisk);
 caveExit.position.set(30,0,9.8); scene.add(caveExit);
+
+
+function createCaveBoss() {
+  const boss=new THREE.Group();
+  const stone=new THREE.MeshStandardMaterial({color:'#354454',roughness:.82,metalness:.18});
+  const coreMat=new THREE.MeshStandardMaterial({color:'#6ce7dc',emissive:'#24a99f',emissiveIntensity:2.1,roughness:.22});
+  const torso=new THREE.Mesh(new THREE.DodecahedronGeometry(1.05,1),stone);
+  torso.position.y=2.15; torso.scale.set(1.05,1.2,.78); torso.castShadow=true; boss.add(torso);
+  const head=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,1),stone);
+  head.position.set(0,3.55,.12); head.castShadow=true; boss.add(head);
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(.42,1),coreMat);
+  core.position.set(0,2.3,.78); boss.add(core);
+  for(const side of [-1,1]) {
+    const shoulder=new THREE.Mesh(new THREE.DodecahedronGeometry(.68,0),stone);
+    shoulder.position.set(side*1.25,2.55,0); shoulder.castShadow=true; boss.add(shoulder);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.9,4,8),stone);
+    arm.position.set(side*1.48,1.55,.02); arm.rotation.z=side*-.16; arm.castShadow=true; boss.add(arm);
+    const horn=new THREE.Mesh(new THREE.ConeGeometry(.22,.95,7),stone);
+    horn.position.set(side*.48,4.18,.03); horn.rotation.z=side*-.28; horn.castShadow=true; boss.add(horn);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshBasicMaterial({color:'#a9fff2'}));
+    eye.position.set(side*.27,3.58,.72); boss.add(eye);
+  }
+  const backSpikes=new THREE.Mesh(new THREE.ConeGeometry(.65,1.5,7),stone);
+  backSpikes.position.set(0,3.05,-.72); backSpikes.rotation.x=-.55; boss.add(backSpikes);
+  const barBack=new THREE.Mesh(new THREE.BoxGeometry(1.8,.13,.07),new THREE.MeshBasicMaterial({color:'#17222c'}));
+  barBack.position.y=4.55; boss.add(barBack);
+  const barFill=new THREE.Mesh(new THREE.BoxGeometry(1.72,.085,.08),new THREE.MeshBasicMaterial({color:'#67e4d5'}));
+  barFill.position.set(0,4.55,.045); boss.add(barFill);
+  boss.scale.setScalar(1.35);
+  boss.position.set(30,0,-7.3);
+  boss.userData={hp:900,maxHp:900,alive:true,body:torso,head,barFill,hitFlash:0,phase:0,attackCooldown:2.2,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b5fff4',isBoss:true,core};
+  scene.add(boss); enemies.push(boss); return boss;
+}
 
 function createCaveEnemy(x,z,index) {
   const enemy=new THREE.Group();
@@ -488,12 +521,24 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
   const ratio=data.hp/data.maxHp;
   data.barFill.scale.x=Math.max(0.001,ratio);
   data.barFill.position.x=-0.43*(1-ratio);
+  if(data.isBoss) {
+    document.querySelector('#boss-hp-fill').style.width=(ratio*100)+'%';
+    document.querySelector('#boss-hp-text').textContent=Math.ceil(data.hp)+' / '+data.maxHp;
+  }
   if(data.hp<=0) {
-    data.alive=false; enemy.visible=false; defeatCount++; rollEnemyDrop(enemy.position);
-    updateQuestProgress('kill',1);
-    gainExperience(50);
+    data.alive=false; enemy.visible=false; defeatCount++;
+    if(data.isBoss) {
+      gainExperience(300);
+      document.querySelector('#boss-hud').classList.remove('visible');
+      document.querySelector('#combat-message').textContent='ボス撃破！古代結晶の守護者を倒した！ EXP +300';
+      addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,2,0)),'#75fff0',2.8);
+    } else {
+      rollEnemyDrop(enemy.position);
+      updateQuestProgress('kill',1);
+      gainExperience(50);
+      document.querySelector('#combat-message').textContent='敵を撃破！次の敵を探そう';
+    }
     document.querySelector('#defeat-count').textContent=defeatCount;
-    document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'敵を撃破！次の敵を探そう';
   }
 }
 function addImpactBurst(position,color,scale=1) {
@@ -575,6 +620,7 @@ for (let index = 0; index < enemyPositions.length; index++) {
 }
 createCaveEnemy(27.2,-2,1);
 createCaveEnemy(34,-4.5,2);
+const caveBoss=createCaveBoss();
 let defeatCount = 0;
 let playerHp = 100;
 let playerLevel = 1;
@@ -664,22 +710,8 @@ function hitEnemies() {
     if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
     toEnemy.normalize();
     if (facing.dot(toEnemy) < 0.15) continue;
-    enemy.userData.hp = Math.max(0, enemy.userData.hp - playerAttackPower * weaponCatalog[equippedWeapon].attack);
-    enemy.userData.hitFlash = 0.18;
-    enemy.userData.barFill.scale.x = Math.max(0.001, enemy.userData.hp / enemy.userData.maxHp);
-    enemy.userData.barFill.position.x = -0.43 * (1 - enemy.userData.hp / enemy.userData.maxHp);
-    if (enemy.userData.hp <= 0) {
-      enemy.userData.alive = false;
-      enemy.visible = false;
-      defeatCount++;
-      rollEnemyDrop(enemy.position);
-      updateQuestProgress('kill',1);
-      gainExperience(50);
-      document.querySelector('#defeat-count').textContent = defeatCount;
-      document.querySelector('#combat-message').textContent = defeatCount === 3 ? '訓練完了！すべての敵を倒した！' : '敵を撃破！次の敵を探そう';
-    } else {
-      document.querySelector('#combat-message').textContent = '命中！あと少しで倒せる！';
-    }
+    damageEnemy(enemy,playerAttackPower*weaponCatalog[equippedWeapon].attack,'#ffb0a0');
+    if(enemy.userData.alive) document.querySelector('#combat-message').textContent='命中！あと少しで倒せる！';
   }
 }
 
@@ -867,6 +899,7 @@ function animate() {
   const prompt=document.querySelector('#npc-prompt');
   prompt.textContent=nearbyGate?'Eキーで洞窟に入る':nearbyExit?'Eキーで村へ戻る':'Eキーで話しかける';
   prompt.classList.toggle('visible',(!!nearbyNpc||nearbyGate||nearbyExit)&&!dialogueOpen);
+  document.querySelector('#boss-hud').classList.toggle('visible',currentRegion==='dungeon'&&caveBoss.userData.alive);
   playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
@@ -955,22 +988,35 @@ function animate() {
       data.head.material.color.set(data.hitFlash>0?data.flashColor:'#526273');
       data.body.scale.y=1; data.head.scale.setScalar(1);
     }
-    if (data.frozenTime<=0 && distance > 1.55 && distance < 22 && respawnTimer <= 0) {
+    const boss=data.isBoss;
+    if (data.frozenTime<=0 && distance > (boss?3.3:1.55) && distance < 22 && respawnTimer <= 0) {
       toPlayer.normalize();
-      enemy.position.addScaledVector(toPlayer, dt * 1.15);
+      enemy.position.addScaledVector(toPlayer, dt * (boss?.72:1.15));
       enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
     }
+    if(boss && data.core) data.core.rotation.y+=dt*1.8;
     data.attackCooldown = Math.max(0, data.attackCooldown - dt);
-    if (data.frozenTime<=0 && distance < 1.72 && data.attackCooldown <= 0 && respawnTimer <= 0) {
-      data.windup = 0.28;
-      data.attackCooldown = 1.25;
+    const attackRange=boss?5.2:1.72, windupDuration=boss?.82:.28;
+    if (data.frozenTime<=0 && distance < attackRange && data.attackCooldown <= 0 && respawnTimer <= 0) {
+      data.windup = windupDuration;
+      data.attackCooldown = boss?3.1:1.25;
+      if(boss) document.querySelector('#combat-message').textContent='守護者が地面を叩こうとしている！回避しよう！';
     }
     if (data.frozenTime<=0 && data.windup > 0) {
       data.windup = Math.max(0, data.windup - dt);
-      const telegraph = 1 - data.windup / 0.28;
-      data.body.position.z = -0.18 * telegraph;
-      data.body.scale.set(1 + telegraph * 0.08, 1 - telegraph * 0.06, 1 + telegraph * 0.08);
-      if (data.windup === 0) { data.body.scale.set(1, 1, 1); if (distance < 1.9) damagePlayer(12); }
+      const telegraph = 1 - data.windup / windupDuration;
+      data.body.position.z = (boss?-.28:-.18) * telegraph;
+      data.body.scale.set(1 + telegraph * (boss?.13:.08), 1 - telegraph * (boss?.1:.06), 1 + telegraph * (boss?.13:.08));
+      if (data.windup === 0) {
+        data.body.scale.set(1, 1, 1);
+        if(boss) {
+          const pulse=new THREE.Mesh(new THREE.RingGeometry(.7,1,48),new THREE.MeshBasicMaterial({color:'#70e9df',transparent:true,opacity:.85,side:THREE.DoubleSide}));
+          pulse.rotation.x=-Math.PI/2; pulse.position.set(enemy.position.x,.12,enemy.position.z); scene.add(pulse);
+          const started=clock.elapsedTime;
+          const expand=()=>{const t=(clock.elapsedTime-started)/.55;if(t>=1){scene.remove(pulse);pulse.geometry.dispose();pulse.material.dispose();return;}pulse.scale.setScalar(1+t*5);pulse.material.opacity=.85*(1-t);requestAnimationFrame(expand);}; requestAnimationFrame(expand);
+          if(distance<5.8 && dodgeTime<=0) damagePlayer(22);
+        } else if(distance<1.9) damagePlayer(12);
+      }
     } else {
       data.body.position.z = THREE.MathUtils.damp(data.body.position.z, 0, 12, dt);
     }
