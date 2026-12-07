@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -22,7 +22,7 @@ app.innerHTML = `
           <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
-      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避</div>
+      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
       <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
@@ -189,6 +189,71 @@ function triggerAttack() {
 }
 
 
+
+let playerMp = 100;
+const maxPlayerMp = 100;
+const activeSpells = [];
+const spellSpecs = {
+  fire: { name: '炎弾', color: '#ff854c', cost: 22, damage: 48, speed: 10, radius: 1.65, cooldown: 0.65 },
+  ice: { name: '氷槍', color: '#80dfff', cost: 18, damage: 34, speed: 17, radius: 1.15, cooldown: 0.42 },
+  lightning: { name: '雷撃', color: '#d5a4ff', cost: 30, damage: 62, speed: 24, radius: 2.0, cooldown: 1.0 }
+};
+const spellCooldowns = { fire: 0, ice: 0, lightning: 0 };
+function updateMana() {
+  document.querySelector('#player-mp-fill').style.width = `${playerMp}%`;
+  document.querySelector('#player-mp-text').textContent = `${Math.floor(playerMp)} / 100`;
+}
+function castSpell(type) {
+  const spec = spellSpecs[type];
+  if (!spec || spellCooldowns[type] > 0 || playerMp < spec.cost || respawnTimer > 0) return;
+  playerMp -= spec.cost;
+  spellCooldowns[type] = spec.cooldown;
+  updateMana();
+  const target = enemies.filter(e => e.userData.alive).sort((a,b) => a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
+  const direction = target ? target.position.clone().add(new THREE.Vector3(0,1,0)).sub(player.position.clone().add(new THREE.Vector3(0,1.25,0))).normalize() : new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+  const material = new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.95 });
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(type === 'lightning' ? 0.24 : 0.3, 1), material);
+  orb.position.copy(player.position).add(new THREE.Vector3(0,1.25,0)).addScaledVector(direction,0.8);
+  scene.add(orb);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(type === 'ice' ? 0.42 : 0.34,0.035,8,24), new THREE.MeshBasicMaterial({color:spec.color,transparent:true,opacity:0.8}));
+  ring.quaternion.copy(orb.quaternion); orb.add(ring);
+  activeSpells.push({mesh:orb,direction,spec,life:1.8,type});
+  document.querySelector('#combat-message').textContent = `${spec.name}！`;
+}
+function updateSpells(dt) {
+  for (let i=activeSpells.length-1;i>=0;i--) {
+    const spell=activeSpells[i];
+    spell.life-=dt;
+    spell.mesh.position.addScaledVector(spell.direction,spell.spec.speed*dt);
+    spell.mesh.rotation.x+=dt*5; spell.mesh.rotation.y+=dt*7;
+    let impact=spell.life<=0;
+    for(const enemy of enemies) {
+      if(!enemy.userData.alive) continue;
+      if(enemy.position.distanceTo(spell.mesh.position)<spell.spec.radius+0.55) { impact=true; break; }
+    }
+    if(impact) {
+      for(const enemy of enemies) {
+        if(!enemy.userData.alive || enemy.position.distanceTo(spell.mesh.position)>spell.spec.radius+0.7) continue;
+        enemy.userData.hp=Math.max(0,enemy.userData.hp-spell.spec.damage);
+        enemy.userData.hitFlash=0.22;
+        const ratio=enemy.userData.hp/enemy.userData.maxHp;
+        enemy.userData.barFill.scale.x=Math.max(0.001,ratio);
+        enemy.userData.barFill.position.x=-0.43*(1-ratio);
+        if(enemy.userData.hp<=0) {
+          enemy.userData.alive=false; enemy.visible=false; defeatCount++;
+          document.querySelector('#defeat-count').textContent=defeatCount;
+          document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'魔法で敵を撃破！';
+        }
+      }
+      const burst=new THREE.Mesh(new THREE.SphereGeometry(spell.spec.radius*0.55,12,10),new THREE.MeshBasicMaterial({color:spell.spec.color,transparent:true,opacity:0.28,wireframe:true}));
+      burst.position.copy(spell.mesh.position); scene.add(burst);
+      scene.remove(spell.mesh); spell.mesh.geometry.dispose(); spell.mesh.material.dispose();
+      setTimeout(()=>{scene.remove(burst);burst.geometry.dispose();burst.material.dispose();},180);
+      activeSpells.splice(i,1);
+    }
+  }
+}
+
 const enemies = [];
 const enemyBodyMaterial = new THREE.MeshStandardMaterial({ color: '#526273', roughness: 0.68 });
 const enemyEyeMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b75', emissive: '#b51e38', emissiveIntensity: 1.6 });
@@ -339,6 +404,9 @@ window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') toggleCamera();
   if (e.code === 'KeyJ' && !e.repeat) triggerAttack();
+  if (!e.repeat && e.code === 'Digit1') castSpell('fire');
+  if (!e.repeat && e.code === 'Digit2') castSpell('ice');
+  if (!e.repeat && e.code === 'Digit3') castSpell('lightning');
   if ((e.code === 'KeyK' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerDodge();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -346,6 +414,9 @@ document.querySelector('#camera-button').addEventListener('click', toggleCamera)
 document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
 document.querySelector('#mobile-attack').addEventListener('pointerdown', triggerAttack);
+document.querySelector('#spell-fire').addEventListener('click',()=>castSpell('fire'));
+document.querySelector('#spell-ice').addEventListener('click',()=>castSpell('ice'));
+document.querySelector('#spell-lightning').addEventListener('click',()=>castSpell('lightning'));
 document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
@@ -407,6 +478,9 @@ resize();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  playerMp = Math.min(maxPlayerMp,playerMp+7*dt); updateMana();
+  for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
+  updateSpells(dt);
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const move = new THREE.Vector3();
@@ -524,6 +598,7 @@ function animate() {
   renderer.render(scene, camera);
 }
 updatePlayerHealth();
+updateMana();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
