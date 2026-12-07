@@ -216,3 +216,14 @@ button { font: inherit; }
 /* STEP 17: dungeon region presentation */
 .scene-label.dungeon b { color:#c6d9ff; }
 .npc-prompt { border-color:rgba(135,225,235,.55); box-shadow:0 0 22px rgba(74,195,210,.14); }
+
+
+/* STEP 18: boss encounter HUD */
+.boss-hud { position:absolute; z-index:8; top:58px; left:50%; transform:translate(-50%,-8px); width:min(440px,calc(100% - 36px)); padding:10px 14px 12px; border:1px solid rgba(126,231,222,.34); border-radius:12px; background:rgba(12,22,34,.86); color:#f0fbff; box-shadow:0 8px 28px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .25s,transform .25s; }
+.boss-hud.visible { opacity:1; transform:translate(-50%,0); }
+.boss-heading { display:flex; justify-content:space-between; gap:12px; color:#9bdcd8; font-size:10px; letter-spacing:.12em; }
+.boss-heading b { color:#f2ffff; font-variant-numeric:tabular-nums; }
+.boss-hud strong { display:block; margin:4px 0 8px; font-size:14px; letter-spacing:.06em; }
+.boss-health-track { height:9px; overflow:hidden; border-radius:99px; background:#283b48; }
+.boss-health-track i { display:block; width:100%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#36bdb6,#a2f4df); box-shadow:0 0 12px rgba(86,226,210,.42); transition:width .18s; }
+@media(max-width:700px){.boss-hud{top:54px;padding:8px 11px}.boss-hud strong{font-size:12px}}
