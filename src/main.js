@@ -232,6 +232,7 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
   data.barFill.position.x=-0.43*(1-ratio);
   if(data.hp<=0) {
     data.alive=false; enemy.visible=false; defeatCount++;
+    gainExperience(50);
     document.querySelector('#defeat-count').textContent=defeatCount;
     document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'敵を撃破！次の敵を探そう';
   }
@@ -361,7 +362,7 @@ let attackHitDone = false;
 function updatePlayerHealth() {
   document.querySelector('#player-hp-fill').style.width = `${playerHp / playerMaxHp * 100}%`;
   document.querySelector('#player-hp-text').textContent = `${Math.ceil(playerHp)} / ${playerMaxHp}`;
-  document.querySelector('#player-hp-fill').classList.toggle('low', playerHp <= 30);
+  document.querySelector('#player-hp-fill').classList.toggle('low', playerHp / playerMaxHp <= 0.3);
 }
 function damagePlayer(amount) {
   if (respawnTimer > 0 || dodgeTime > 0) return;
