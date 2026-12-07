@@ -991,12 +991,12 @@ function animate() {
     const boss=data.isBoss;
     if (data.frozenTime<=0 && distance > (boss?3.3:1.55) && distance < 22 && respawnTimer <= 0) {
       toPlayer.normalize();
-      enemy.position.addScaledVector(toPlayer, dt * (boss?.72:1.15));
+      enemy.position.addScaledVector(toPlayer, dt * (boss ? 0.72 : 1.15));
       enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
     }
     if(boss && data.core) data.core.rotation.y+=dt*1.8;
     data.attackCooldown = Math.max(0, data.attackCooldown - dt);
-    const attackRange=boss?5.2:1.72, windupDuration=boss?.82:.28;
+    const attackRange=boss?5.2:1.72, windupDuration=boss ? 0.82 : 0.28;
     if (data.frozenTime<=0 && distance < attackRange && data.attackCooldown <= 0 && respawnTimer <= 0) {
       data.windup = windupDuration;
       data.attackCooldown = boss?3.1:1.25;
