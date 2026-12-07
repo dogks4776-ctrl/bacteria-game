@@ -480,21 +480,34 @@ function updateMana() {
   document.querySelector('#player-mp-text').textContent = `${Math.floor(playerMp)} / ${playerMaxMp}`;
 }
 function castSpell(type) {
-  const spec = spellSpecs[type];
-  if (!spec || spellCooldowns[type] > 0 || playerMp < spec.cost || respawnTimer > 0) return;
-  playerMp -= spec.cost;
-  spellCooldowns[type] = spec.cooldown;
-  updateMana();
-  const target = enemies.filter(e => e.userData.alive).sort((a,b) => a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
-  const direction = target ? target.position.clone().add(new THREE.Vector3(0,1,0)).sub(player.position.clone().add(new THREE.Vector3(0,1.25,0))).normalize() : new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-  const material = new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.95 });
-  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(type === 'lightning' ? 0.24 : 0.3, 1), material);
-  orb.position.copy(player.position).add(new THREE.Vector3(0,1.25,0)).addScaledVector(direction,0.8);
-  scene.add(orb);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(type === 'ice' ? 0.42 : 0.34,0.035,8,24), new THREE.MeshBasicMaterial({color:spec.color,transparent:true,opacity:0.8}));
-  ring.quaternion.copy(orb.quaternion); orb.add(ring);
-  activeSpells.push({mesh:orb,direction,spec,life:1.8,type});
-  document.querySelector('#combat-message').textContent = `${spec.name}！`;
+  const spec=spellSpecs[type];
+  if(!spec || spellCooldowns[type]>0 || playerMp<spec.cost || respawnTimer>0) return;
+  playerMp-=spec.cost; spellCooldowns[type]=spec.cooldown; updateMana();
+  const target=enemies.filter(e=>e.userData.alive).sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
+  const origin=player.position.clone().add(new THREE.Vector3(0,1.25,0));
+  const direction=target?target.position.clone().add(new THREE.Vector3(0,1,0)).sub(origin).normalize():new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+  const group=new THREE.Group(); group.position.copy(origin).addScaledVector(direction,.8);
+  const glow=new THREE.MeshBasicMaterial({color:spec.color,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false});
+  const coreMat=new THREE.MeshBasicMaterial({color:type==='fire'?'#fff0b0':type==='ice'?'#e9fbff':'#ffffff'});
+  if(type==='fire'){
+    const core=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),coreMat); group.add(core);
+    const shell=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),glow); group.add(shell);
+    for(let j=0;j<3;j++){const flame=new THREE.Mesh(new THREE.ConeGeometry(.14,.48,8),new THREE.MeshBasicMaterial({color:j===0?'#ffdc72':'#ff653d',transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false}));flame.rotation.x=Math.PI;flame.position.set((j-1)*.13,-.22,0);group.add(flame);}
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.025,6,24),new THREE.MeshBasicMaterial({color:'#ffd27a',transparent:true,opacity:.8}));ring.rotation.x=Math.PI/2;group.add(ring);
+  }else if(type==='ice'){
+    const shard=new THREE.Mesh(new THREE.OctahedronGeometry(.38,0),new THREE.MeshBasicMaterial({color:'#b9f5ff',transparent:true,opacity:.95,metalness:.1}));shard.scale.set(.72,1.55,.72);group.add(shard);
+    const aura=new THREE.Mesh(new THREE.IcosahedronGeometry(.5,1),glow);group.add(aura);
+    for(let j=0;j<2;j++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.5+j*.12,.018,6,28),new THREE.MeshBasicMaterial({color:'#b8f4ff',transparent:true,opacity:.72}));ring.rotation.set(j*.8,0,j*.55);group.add(ring);}
+  }else{
+    const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.23,1),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:1}));group.add(core);
+    const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),glow);group.add(aura);
+    for(let j=0;j<3;j++){const arc=new THREE.Mesh(new THREE.TorusGeometry(.38+j*.1,.018,5,20),new THREE.MeshBasicMaterial({color:j===1?'#ffffff':'#c6a0ff',transparent:true,opacity:.9,blending:THREE.AdditiveBlending}));arc.rotation.set(j*.9,j*1.1,j*.65);group.add(arc);}
+  }
+  group.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),direction);
+  scene.add(group);
+  activeSpells.push({mesh:group,direction,spec,life:1.8,type,age:0});
+  addImpactBurst(origin,spec.color,.55);
+  document.querySelector('#combat-message').textContent=`${spec.name}！`;
 }
 
 const lootItems = {
@@ -706,12 +719,25 @@ function addImpactBurst(position,color,scale=1) {
   };
   requestAnimationFrame(animateBurst);
 }
+function addElementalImpact(position,type,color){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.45,.045,8,36),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  ring.rotation.x=Math.PI/2; ring.position.copy(position); ring.position.y+=.08; scene.add(ring);
+  const started=clock.elapsedTime;
+  const finish=()=>{const t=(clock.elapsedTime-started)/.48;if(t>=1){scene.remove(ring);ring.geometry.dispose();ring.material.dispose();return;}
+    ring.scale.setScalar(1+t*(type==='fire'?3.2:2.5));ring.position.y+=.012;ring.material.opacity=.9*(1-t);requestAnimationFrame(finish);};
+  requestAnimationFrame(finish);
+  addImpactBurst(position,color,type==='fire'?1.65:type==='lightning'?1.35:1.2);
+  if(type==='fire') addImpactBurst(position.clone().add(new THREE.Vector3(0,.45,0)),'#ffdb78',.8);
+}
 function updateSpells(dt) {
   for (let i=activeSpells.length-1;i>=0;i--) {
     const spell=activeSpells[i];
-    spell.life-=dt;
+    spell.life-=dt; spell.age+=dt;
     spell.mesh.position.addScaledVector(spell.direction,spell.spec.speed*dt);
-    spell.mesh.rotation.x+=dt*5; spell.mesh.rotation.y+=dt*7;
+    spell.mesh.rotation.x+=dt*(spell.type==='lightning'?13:spell.type==='fire'?4:2.5);
+    spell.mesh.rotation.y+=dt*(spell.type==='lightning'?17:spell.type==='fire'?7:5);
+    const pulse=1+Math.sin(spell.age*(spell.type==='lightning'?24:12))*(spell.type==='lightning'?.16:.09);
+    spell.mesh.scale.setScalar(pulse);
     let impact=spell.life<=0;
     for(const enemy of enemies) {
       if(!enemy.userData.alive) continue;
@@ -740,9 +766,9 @@ function updateSpells(dt) {
           }
         }
       }
-      addImpactBurst(spell.mesh.position,spell.spec.color,spell.type==='fire'?1.4:1);
-      scene.remove(spell.mesh); spell.mesh.geometry.dispose(); spell.mesh.material.dispose();
-      setTimeout(()=>{scene.remove(burst);burst.geometry.dispose();burst.material.dispose();},180);
+      addElementalImpact(spell.mesh.position.clone(),spell.type,spell.spec.color);
+      scene.remove(spell.mesh);
+      spell.mesh.traverse(part=>{if(part.geometry)part.geometry.dispose();if(part.material){if(Array.isArray(part.material))part.material.forEach(m=>m.dispose());else part.material.dispose();}});
       activeSpells.splice(i,1);
     }
   }
