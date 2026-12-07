@@ -245,13 +245,44 @@ const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.78, 5, 10), bodyM
 torso.position.y = 1.25;
 torso.castShadow = true;
 player.add(torso);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16), new THREE.MeshStandardMaterial({ color: '#f0d2bd', roughness: 0.7 }));
+const faceMat = new THREE.MeshStandardMaterial({ color: '#f0d2bd', roughness: 0.7 });
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16), faceMat);
 head.position.y = 2.05;
 head.castShadow = true;
 player.add(head);
 const hair = new THREE.Mesh(new THREE.SphereGeometry(0.325, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), darkMat);
+
 hair.position.y = 2.13;
 player.add(hair);
+const eyeWhiteMat=new THREE.MeshStandardMaterial({color:'#f7f5ef',roughness:.35});
+const irisMat=new THREE.MeshStandardMaterial({color:'#4f8fc1',roughness:.3,metalness:.12});
+const eyes=[];
+for(const side of [-1,1]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.068,14,12),eyeWhiteMat);
+  eye.position.set(side*.115,2.075,.276); eye.scale.set(1,.78,.48); player.add(eye);
+  const iris=new THREE.Mesh(new THREE.SphereGeometry(.036,12,10),irisMat);
+  iris.position.set(side*.115,2.075,.307); iris.scale.z=.45; player.add(iris); eyes.push(iris);
+}
+const hairStyles={short:new THREE.Group(),spiky:new THREE.Group(),long:new THREE.Group()};
+const hairMat=darkMat;
+const spikePositions=[[-.18,2.34,.02],[0,2.4,.02],[.18,2.34,.02],[-.08,2.38,.13],[.1,2.38,.13]];
+for(const [x,y,z] of spikePositions){
+  const spike=new THREE.Mesh(new THREE.ConeGeometry(.12,.32,7),hairMat);
+  spike.position.set(x,y,z); spike.rotation.z=(x||.01)*-.8; hairStyles.spiky.add(spike);
+}
+const backHair=new THREE.Mesh(new THREE.SphereGeometry(.31,14,12),hairMat);
+backHair.position.set(0,1.94,-.13); backHair.scale.set(1,1.35,.75); hairStyles.long.add(backHair);
+for(const side of [-1,1]){
+  const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.48,4,8),hairMat);
+  lock.position.set(side*.25,1.92,.02); lock.rotation.z=side*-.08; hairStyles.long.add(lock);
+}
+player.add(hairStyles.spiky,hairStyles.long);
+function applyHairStyle(style){
+  hair.visible=style==='short';
+  hairStyles.spiky.visible=style==='spiky';
+  hairStyles.long.visible=style==='long';
+}
+
 // Articulated character rig: shoulder, elbow, hip and knee pivots.
 const armPivots = [];
 const forearmPivots = [];
@@ -829,6 +860,22 @@ creator.innerHTML = `
       <button class="swatch" data-color="#a85f78" style="--swatch:#a85f78" aria-label="赤紫"></button>
       <button class="swatch" data-color="#7da9c9" style="--swatch:#7da9c9" aria-label="青髪"></button>
     </div>
+    <div class="creator-section-title">髪型</div>
+    <select id="hair-style" class="creator-select"><option value="short">ショート</option><option value="spiky">スパイキー</option><option value="long">ロング</option></select>
+    <div class="creator-section-title">肌の色</div>
+    <div class="swatches" id="skin-swatches">
+      <button class="swatch selected" data-color="#f0d2bd" style="--swatch:#f0d2bd" aria-label="明るい肌色"></button>
+      <button class="swatch" data-color="#d5a27e" style="--swatch:#d5a27e" aria-label="健康的な肌色"></button>
+      <button class="swatch" data-color="#a96f50" style="--swatch:#a96f50" aria-label="濃い肌色"></button>
+      <button class="swatch" data-color="#e8c5a9" style="--swatch:#e8c5a9" aria-label="ピーチ"></button>
+    </div>
+    <div class="creator-section-title">目の色</div>
+    <div class="swatches" id="eye-swatches">
+      <button class="swatch selected" data-color="#4f8fc1" style="--swatch:#4f8fc1" aria-label="青"></button>
+      <button class="swatch" data-color="#5d9b68" style="--swatch:#5d9b68" aria-label="緑"></button>
+      <button class="swatch" data-color="#8a6545" style="--swatch:#8a6545" aria-label="茶"></button>
+      <button class="swatch" data-color="#a56ec4" style="--swatch:#a56ec4" aria-label="紫"></button>
+    </div>
     <div class="field-label">衣装の色</div>
     <div class="swatches" id="armor-swatches">
       <button class="swatch selected" data-color="#d9e4ec" style="--swatch:#d9e4ec" aria-label="白"></button>
@@ -858,6 +905,16 @@ armorSwatches.addEventListener('click', e => {
   armorSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('selected', el === swatch));
   bodyMat.color.set(swatch.dataset.color);
 });
+creator.querySelector('#hair-style').addEventListener('change',e=>applyHairStyle(e.target.value));
+for(const [id,material] of [['skin-swatches',faceMat],['eye-swatches',irisMat]]){
+  const group=creator.querySelector('#'+id);
+  group.addEventListener('click',e=>{
+    const swatch=e.target.closest('.swatch'); if(!swatch)return;
+    group.querySelectorAll('.swatch').forEach(el=>el.classList.toggle('selected',el===swatch));
+    material.color.set(swatch.dataset.color);
+  });
+}
+applyHairStyle('short');
 creator.querySelector('#height-range').addEventListener('input', e => {
   const scale = Number(e.target.value);
   player.scale.set(scale, scale, scale);
