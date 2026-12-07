@@ -262,3 +262,16 @@ button { font: inherit; }
 
 /* STEP 26: modular character gear selectors */
 #cosmetic-helmet,#cosmetic-gloves,#cosmetic-boots { border-color:rgba(132,232,226,.28); }
+
+
+.minimap { position:absolute; z-index:4; top:72px; left:22px; width:176px; padding:8px; border:1px solid rgba(183,220,224,.3); border-radius:9px; background:rgba(9,17,27,.72); box-shadow:0 8px 28px rgba(0,0,0,.2); backdrop-filter:blur(8px); pointer-events:none; }
+.minimap-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; color:#a9c8d2; font-size:8px; letter-spacing:.13em; }
+.minimap-head b { color:#9ce9d7; font-size:9px; letter-spacing:0; }
+#minimap-canvas { display:block; width:100%; height:auto; border:1px solid rgba(200,225,230,.12); border-radius:4px; }
+.minimap-legend { display:flex; justify-content:space-between; margin-top:5px; color:rgba(230,241,245,.72); font-size:8px; }
+@media(max-width:700px) {
+ .minimap { top:62px; left:10px; width:122px; padding:6px; border-radius:7px; }
+ .minimap-head { font-size:7px; margin-bottom:4px; }
+ .minimap-head b { font-size:8px; }
+ .minimap-legend { font-size:7px; margin-top:3px; }
+}
