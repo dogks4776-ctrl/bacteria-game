@@ -90,3 +90,10 @@ button { font: inherit; }
 .respawn-notice { position: absolute; z-index: 4; left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 14px 22px; border: 1px solid rgba(255,190,190,.5); border-radius: 8px; background: rgba(35,12,20,.82); color: #ffe5e5; font-weight: 800; letter-spacing: .08em; opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
 .respawn-notice.visible { opacity: 1; visibility: visible; }
 @media (max-width: 700px) { .player-health { grid-template-columns: auto 1fr; gap: 4px 7px; } .player-health b { grid-column: 2; } }
+
+
+.mobile-actions button#mobile-dodge { border-color: rgba(156,233,215,.8); color: #9ce9d7; font-weight: 800; }
+@media (max-width: 700px) {
+  .mobile-actions { gap: 6px; }
+  .mobile-actions button { width: 48px; height: 48px; font-size: 11px; }
+}
