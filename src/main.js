@@ -466,6 +466,21 @@ const dodgeGroundRing=new THREE.Mesh(new THREE.TorusGeometry(.72,.035,7,36),new 
 dodgeGroundRing.rotation.x=-Math.PI/2;
 dodgeGroundRing.position.y=.055;
 player.add(dodgeGroundRing);
+const landingEffects=[];
+function spawnLandingEffect(strength=1){
+  const group=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,7,36),new THREE.MeshBasicMaterial({color:'#d8e8c8',transparent:true,opacity:.82,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=.07; group.add(ring);
+  const dust=[];
+  for(let i=0;i<9;i++){
+    const angle=i/9*Math.PI*2;
+    const particle=new THREE.Mesh(new THREE.SphereGeometry(.075+Math.random()*.045,7,6),new THREE.MeshBasicMaterial({color:i%2?'#c5b99b':'#e2d5b7',transparent:true,opacity:.68,depthWrite:false}));
+    particle.position.set(Math.cos(angle)*.35,.12,Math.sin(angle)*.35);
+    group.add(particle); dust.push({mesh:particle,angle,speed:1.5+Math.random()*1.5,up:.7+Math.random()*.9});
+  }
+  group.position.copy(player.position); group.scale.setScalar(strength); scene.add(group);
+  landingEffects.push({group,ring,dust,life:.58,maxLife:.58,strength});
+}
 function spawnDodgeAfterimage(){
   const ghost=new THREE.Group();
   const mat=new THREE.MeshBasicMaterial({color:'#9ce9d7',transparent:true,opacity:.28,depthWrite:false});
@@ -1349,6 +1364,13 @@ function animate() {
     player.rotation.y = Math.atan2(dodgeDirection.x, dodgeDirection.z);
   }
   if (dodgeTime<=0) { dodgeGroundRing.material.opacity=THREE.MathUtils.damp(dodgeGroundRing.material.opacity,0,16,dt); torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1,14,dt); torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1,14,dt); torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1,14,dt); }
+  for(let i=landingEffects.length-1;i>=0;i--){
+    const effect=landingEffects[i]; effect.life-=dt;
+    const t=1-Math.max(0,effect.life/effect.maxLife);
+    effect.ring.scale.setScalar(1+t*2.2); effect.ring.material.opacity=.82*(1-t);
+    effect.dust.forEach(p=>{const travel=t*p.speed;p.mesh.position.set(Math.cos(p.angle)*(.35+travel),.12+Math.sin(t*Math.PI)*p.up,Math.sin(p.angle)*(.35+travel));p.mesh.material.opacity=.68*(1-t);});
+    if(effect.life<=0){scene.remove(effect.group);effect.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});landingEffects.splice(i,1);}
+  }
   for(let i=dodgeAfterimages.length-1;i>=0;i--){const ghost=dodgeAfterimages[i];ghost.life-=dt;const t=Math.max(0,ghost.life/ghost.maxLife);ghost.group.children.forEach(mesh=>{mesh.material.opacity=.28*t;});ghost.group.position.y=player.position.y;ghost.group.scale.setScalar(1+(1-t)*.08);if(ghost.life<=0){scene.remove(ghost.group);ghost.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});dodgeAfterimages.splice(i,1);}}
   if (hasInput && dodgeTime<=0) {
     const targetRotation = Math.atan2(move.x, move.z);
@@ -1406,11 +1428,18 @@ function animate() {
   torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,dodgeTime>0?.42:(moving?-.07*runIntensity:0),dodgeTime>0?22:7,dt);
   head.position.y=2.05+(moving?Math.abs(Math.sin(locomotionPhase*2))*.02:Math.sin(clock.elapsedTime*1.8+.4)*.012);
   head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-torso.rotation.z*.45,8,dt);
-  if(keys.has('Space')&&grounded){jumpVelocity=6.5;grounded=false;}
+  if(keys.has('Space')&&grounded){
+    jumpVelocity=6.5;grounded=false;
+    spawnLandingEffect(.62); cameraPulse=Math.max(cameraPulse,.8);
+    armPivots.forEach((pivot,i)=>{pivot.rotation.x=i===0?-.55:-.7;});
+  }
   jumpVelocity-=18*dt;
   player.position.y+=jumpVelocity*dt;
   if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true;}
-  if(!wasGrounded&&grounded)landingTime=.18;
+  if(!wasGrounded&&grounded){
+    landingTime=.24; spawnLandingEffect(1);
+    cameraShake=Math.max(cameraShake,.34); cameraPulse=Math.max(cameraPulse,1.1);
+  }
   wasGrounded=grounded;
   landingTime=Math.max(0,landingTime-dt);
   const landingSquash=landingTime>0?Math.sin(landingTime/.18*Math.PI)*.09:0;
