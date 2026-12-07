@@ -200,7 +200,7 @@ function createCaveBoss() {
   boss.scale.setScalar(1.35);
   boss.position.set(30,0,-7.3);
   boss.userData={hp:900,maxHp:900,alive:true,body:torso,head,barFill,hitFlash:0,phase:0,attackCooldown:2.2,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b5fff4',isBoss:true,core,bossPhase:1,attackPattern:0};
-  scene.add(boss); enemies.push(boss); return boss;
+  scene.add(boss); attachEnemyAnimationRig(boss,torso,head); enemies.push(boss); return boss;
 }
 
 function createCaveEnemy(x,z,index) {
@@ -221,7 +221,7 @@ function createCaveEnemy(x,z,index) {
   barFill.position.set(0,2.35,.04); enemy.add(barFill);
   enemy.position.set(x,0,z);
   enemy.userData={hp:125,maxHp:125,alive:true,body,head,barFill,hitFlash:0,phase:index*1.3,attackCooldown:1+index*.4,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b0fff0'};
-  scene.add(enemy); enemies.push(enemy); return enemy;
+  scene.add(enemy); attachEnemyAnimationRig(enemy,body,head); enemies.push(enemy); return enemy;
 }
 
 
@@ -648,6 +648,7 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
   if(!data.alive) return;
   data.hp=Math.max(0,data.hp-amount);
   data.hitFlash=0.24;
+  data.hitReact=.22;
   data.flashColor=color;
   const ratio=data.hp/data.maxHp;
   data.barFill.scale.x=Math.max(0.001,ratio);
@@ -739,6 +740,22 @@ function updateSpells(dt) {
   }
 }
 
+function attachEnemyAnimationRig(enemy,body,head){
+  const limbMat=new THREE.MeshStandardMaterial({color:'#46566a',roughness:.72});
+  const arms=[],legs=[],lowerLegs=[];
+  for(const side of [-1,1]){
+    const armPivot=new THREE.Group(); armPivot.position.set(side*.48,1.48,0); enemy.add(armPivot);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.38,4,8),limbMat.clone());
+    arm.position.y=-.25; arm.castShadow=true; armPivot.add(arm); arms.push(armPivot);
+    const legPivot=new THREE.Group(); legPivot.position.set(side*.2,.66,0); enemy.add(legPivot);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.42,4,8),limbMat.clone());
+    leg.position.y=-.23; leg.castShadow=true; legPivot.add(leg); legs.push(legPivot);
+    const lowerPivot=new THREE.Group(); lowerPivot.position.y=-.43; legPivot.add(lowerPivot);
+    const lower=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.34,4,8),limbMat.clone());
+    lower.position.y=-.2; lower.castShadow=true; lowerPivot.add(lower); lowerLegs.push(lowerPivot);
+  }
+  enemy.userData.animRig={arms,legs,lowerLegs,body,head,lastPosition:enemy.position.clone(),phase:Math.random()*Math.PI*2};
+}
 const enemies = [];
 const enemyBodyMaterial = new THREE.MeshStandardMaterial({ color: '#526273', roughness: 0.68 });
 const enemyEyeMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b75', emissive: '#b51e38', emissiveIntensity: 1.6 });
@@ -760,6 +777,7 @@ for (let index = 0; index < enemyPositions.length; index++) {
   enemy.position.set(enemyPositions[index][0], 0, enemyPositions[index][1]);
   enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7, attackCooldown: 0.7 + index * 0.35, windup: 0, frozenTime: 0, burnTime: 0, burnTick: 0, knockback: new THREE.Vector3(), flashColor: '#ffb0a0' };
   scene.add(enemy);
+  attachEnemyAnimationRig(enemy,body,head);
   enemies.push(enemy);
 }
 const caveEnemyOne=createCaveEnemy(27.2,-2,1);
@@ -1285,6 +1303,7 @@ function animate() {
       data.body.position.z = (boss?-.28:-.18) * telegraph;
       data.body.scale.set(1 + telegraph * (boss ? (data.bossPhase===2?.2:.13) : .08), 1 - telegraph * (boss ? .1 : .06), 1 + telegraph * (boss ? .2 : .08));
       if (data.windup === 0) {
+        data.attackAnim=.34;
         data.body.scale.set(1, 1, 1);
         if(boss) {
           const phaseTwo=data.bossPhase===2;
@@ -1305,7 +1324,23 @@ function animate() {
       data.body.position.z = THREE.MathUtils.damp(data.body.position.z, 0, 12, dt);
     }
     data.phase += dt * 2.2;
-    enemy.position.y = Math.sin(data.phase) * 0.035;
+    const rig=data.animRig;
+    if(rig){
+      const moved=enemy.position.distanceTo(rig.lastPosition);
+      const moving=THREE.MathUtils.clamp(moved/Math.max(dt,.001)/1.15,0,1);
+      rig.lastPosition.copy(enemy.position);
+      rig.phase+=dt*(4.8+moving*3.5);
+      const stride=Math.sin(rig.phase)*moving;
+      data.attackAnim=Math.max(0,(data.attackAnim||0)-dt);
+      data.hitReact=Math.max(0,(data.hitReact||0)-dt);
+      const attackBlend=data.attackAnim>0?Math.sin((1-data.attackAnim/.34)*Math.PI):0;
+      const hitBlend=data.hitReact>0?Math.sin((data.hitReact/.22)*Math.PI):0;
+      rig.legs.forEach((pivot,i)=>{const side=i===0?1:-1;pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,stride*.58*side,12,dt);rig.lowerLegs[i].rotation.x=THREE.MathUtils.damp(rig.lowerLegs[i].rotation.x,Math.max(0,-stride*side)*.65,12,dt);});
+      rig.arms.forEach((pivot,i)=>{const side=i===0?1:-1;const attack=i===1?(-1.15+attackBlend*1.75):0;pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,attack-stride*.35*side-hitBlend*.5,14,dt);pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,(i===0?-.05:.05)+attackBlend*(i===1?-.45:0),12,dt);});
+      rig.body.rotation.x=THREE.MathUtils.damp(rig.body.rotation.x,-attackBlend*.16+hitBlend*.18,10,dt);
+      rig.head.rotation.x=THREE.MathUtils.damp(rig.head.rotation.x,hitBlend*.12,10,dt);
+    }
+    enemy.position.y = Math.sin(data.phase) * 0.025;
     if (data.hitFlash > 0) {
       data.hitFlash = Math.max(0, data.hitFlash - dt);
       if(data.frozenTime<=0) {
