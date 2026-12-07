@@ -667,7 +667,15 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
     }
   }
   if(data.hp<=0) {
-    data.alive=false; enemy.visible=false; defeatCount++;
+    data.alive=false;
+    data.deathElapsed=0;
+    data.deathDuration=data.isBoss?1.35:.78;
+    data.deathStartY=enemy.position.y;
+    data.deathStartScale=enemy.scale.x;
+    data.barFill.visible=false;
+    enemy.traverse(part=>{if(part.isMesh && part.position.y>2.25)part.visible=false;});
+    addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,data.isBoss?2.2:1.25,0)),data.isBoss?'#75fff0':'#ffb0a0',data.isBoss?2.1:.8);
+    defeatCount++;
     if(data.isBoss) {
       gainExperience(300);
       inventory.arcane=(inventory.arcane||0)+1;
@@ -786,11 +794,17 @@ const caveBoss=createCaveBoss();
 function resetDungeonEncounter() {
   for(const [enemy,x,z] of [[caveEnemyOne,27.2,-2],[caveEnemyTwo,34,-4.5]]) {
     const d=enemy.userData; enemy.position.set(x,0,z); enemy.visible=true;
-    d.alive=true; d.hp=d.maxHp; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=1.2;
-    d.body.scale.set(1,1,1); d.body.position.z=0; d.barFill.scale.x=1; d.barFill.position.x=0;
+    d.alive=true; d.hp=d.maxHp; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=1.2; d.deathElapsed=undefined;
+    enemy.rotation.set(0,0,0); enemy.scale.setScalar(1); enemy.visible=true;
+    enemy.traverse(part=>{if(part.isMesh && part.position.y>2.25)part.visible=true;});
+    d.barFill.visible=true; d.body.scale.set(1,1,1); d.body.position.z=0; d.barFill.scale.x=1; d.barFill.position.x=0;
+    if(d.animRig){d.animRig.arms.forEach(a=>a.rotation.set(0,0,0));d.animRig.legs.forEach(a=>a.rotation.set(0,0,0));d.animRig.lowerLegs.forEach(a=>a.rotation.set(0,0,0));}
   }
-  const d=caveBoss.userData; caveBoss.position.set(30,0,-7.3); caveBoss.visible=true;
-  d.alive=true; d.hp=d.maxHp; d.bossPhase=1; d.attackPattern=0; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=2.2;
+  const d=caveBoss.userData; caveBoss.position.set(30,0,-7.3); caveBoss.visible=true; caveBoss.rotation.set(0,0,0); caveBoss.scale.setScalar(1.35);
+  d.alive=true; d.deathElapsed=undefined; d.hp=d.maxHp; d.barFill.visible=true;
+  caveBoss.traverse(part=>{if(part.isMesh && part.position.y>2.25)part.visible=true;});
+  if(d.animRig){d.animRig.arms.forEach(a=>a.rotation.set(0,0,0));d.animRig.legs.forEach(a=>a.rotation.set(0,0,0));d.animRig.lowerLegs.forEach(a=>a.rotation.set(0,0,0));}
+  d.bossPhase=1; d.attackPattern=0; d.hitFlash=0; d.frozenTime=0; d.burnTime=0; d.windup=0; d.attackCooldown=2.2;
   d.body.scale.set(1,1,1); d.body.position.z=0; d.core.scale.setScalar(1); d.core.material.emissiveIntensity=2.1;
   d.barFill.scale.x=1; d.barFill.position.x=0;
   document.querySelector('#boss-hp-fill').style.width='100%';
@@ -1260,7 +1274,22 @@ function animate() {
   });
   for (const enemy of enemies) {
     const data = enemy.userData;
-    if (!data.alive) continue;
+    if (!data.alive) {
+      if(data.deathElapsed!==undefined && enemy.visible){
+        data.deathElapsed+=dt;
+        const t=THREE.MathUtils.clamp(data.deathElapsed/data.deathDuration,0,1);
+        const eased=t*t*(3-2*t);
+        enemy.rotation.z=THREE.MathUtils.damp(enemy.rotation.z,(data.isBoss?-.72:-1.18)*eased,11,dt);
+        enemy.position.y=data.deathStartY-Math.sin(eased*Math.PI*.5)*(data.isBoss?.62:.42);
+        enemy.scale.setScalar(data.deathStartScale*(1-eased*.72));
+        if(data.animRig){
+          data.animRig.arms.forEach((arm,i)=>{arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,(i===0?-.9:.9)*eased,9,dt);});
+          data.animRig.legs.forEach(leg=>{leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,-.35*eased,9,dt);});
+        }
+        if(t>=1){enemy.visible=false;data.deathElapsed=undefined;}
+      }
+      continue;
+    }
     const toPlayer = player.position.clone().sub(enemy.position);
     toPlayer.y = 0;
     const distance = toPlayer.length();
