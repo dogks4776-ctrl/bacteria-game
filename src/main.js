@@ -1051,6 +1051,56 @@ function spendStat(stat) {
 let respawnTimer = 0;
 let damageFlash = 0;
 let attackHitDone = false;
+const SAVE_KEY='bacteria-save-v1';
+let saveClock=0;
+function saveGame(showNotice=false) {
+  try {
+    const snapshot={version:1,savedAt:Date.now(),region:currentRegion,position:{x:player.position.x,y:0,z:player.position.z},yaw,pitch,player:{hp:playerHp,level:playerLevel,xp:playerXp,skillPoints,stats:{...playerStats},mp:playerMp},inventory:{...inventory},equipment:{weapon:equippedWeapon,armor:equippedArmor},quests:Object.fromEntries(questData.map(q=>[q.id,{...questState[q.id]}])),defeats:defeatCount};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot));
+    if(showNotice) document.querySelector('#combat-message').textContent='冒険の進行状況を保存したよ！';
+    return true;
+  } catch(error) {
+    if(showNotice) document.querySelector('#combat-message').textContent='保存できなかったよ。ブラウザの保存容量を確認してね。';
+    return false;
+  }
+}
+function loadGame() {
+  try {
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    const data=JSON.parse(raw);
+    if(!data || data.version!==1 || !data.player || !data.position) return false;
+    playerLevel=THREE.MathUtils.clamp(Math.floor(Number(data.player.level)||1),1,999);
+    playerXp=Math.max(0,Math.floor(Number(data.player.xp)||0));
+    skillPoints=Math.max(0,Math.floor(Number(data.player.skillPoints)||0));
+    for(const stat of ['power','vitality','spirit']) playerStats[stat]=THREE.MathUtils.clamp(Math.floor(Number(data.player.stats?.[stat])||0),0,999);
+    playerAttackPower=35+playerStats.power*8;
+    playerMaxHp=100+playerStats.vitality*15+(playerLevel-1)*5;
+    playerMaxMp=100+playerStats.spirit*12+(playerLevel-1)*3;
+    playerHp=THREE.MathUtils.clamp(Number(data.player.hp)||playerMaxHp,1,playerMaxHp);
+    playerMp=THREE.MathUtils.clamp(Number(data.player.mp)||playerMaxMp,0,playerMaxMp);
+    for(const id of Object.keys(inventory)) inventory[id]=0;
+    for(const [id,count] of Object.entries(data.inventory||{})) if(Object.hasOwn(lootItems,id)) inventory[id]=THREE.MathUtils.clamp(Math.floor(Number(count)||0),0,999);
+    if(!inventory.bronze&&!inventory.storm&&!inventory.arcane) inventory.bronze=1;
+    if(!inventory.cloth&&!inventory.guardian&&!inventory.mystic) inventory.cloth=1;
+    equippedWeapon=inventory[data.equipment?.weapon]>0&&weaponCatalog[data.equipment.weapon]?data.equipment.weapon:(inventory.bronze?'bronze':inventory.storm?'storm':'arcane');
+    equippedArmor=inventory[data.equipment?.armor]>0&&armorCatalog[data.equipment.armor]?data.equipment.armor:(inventory.cloth?'cloth':inventory.guardian?'guardian':'mystic');
+    for(const quest of questData) {
+      const saved=data.quests?.[quest.id];
+      if(saved) { questState[quest.id].accepted=!!saved.accepted; questState[quest.id].progress=THREE.MathUtils.clamp(Math.floor(Number(saved.progress)||0),0,quest.goal); questState[quest.id].completed=!!saved.completed; }
+    }
+    defeatCount=Math.max(0,Math.floor(Number(data.defeats)||0));
+    currentRegion=data.region==='dungeon'?'dungeon':'village';
+    const x=Number(data.position.x),z=Number(data.position.z);
+    player.position.set(currentRegion==='dungeon'?THREE.MathUtils.clamp(Number.isFinite(x)?x:30,20,40):THREE.MathUtils.clamp(Number.isFinite(x)?x:0,-60,60),0,currentRegion==='dungeon'?THREE.MathUtils.clamp(Number.isFinite(z)?z:4.5,-10,10):THREE.MathUtils.clamp(Number.isFinite(z)?z:1.8,-60,60));
+    yaw=Number.isFinite(Number(data.yaw))?Number(data.yaw):yaw;
+    pitch=THREE.MathUtils.clamp(Number(data.pitch)||pitch,-.15,1.05);
+    velocity.set(0,0,0);
+    if(currentRegion==='dungeon') { scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; }
+    return true;
+  } catch(error) { return false; }
+}
+window.addEventListener('pagehide',()=>saveGame(false));
 function updatePlayerHealth() {
   document.querySelector('#player-hp-fill').style.width = `${playerHp / playerMaxHp * 100}%`;
   document.querySelector('#player-hp-text').textContent = `${Math.ceil(playerHp)} / ${playerMaxHp}`;
@@ -1349,6 +1399,8 @@ resize();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  saveClock+=dt;
+  if(saveClock>=5){saveClock=0;saveGame(false);}
   nearbyNpc=null;
   nearbyGate=currentRegion==='village' && player.position.distanceTo(dungeonGate.position)<4.2;
   nearbyExit=currentRegion==='dungeon' && player.position.distanceTo(caveExit.position)<3.2;
@@ -1665,13 +1717,14 @@ function animate() {
   rune.rotation.z += dt * 0.25;
   renderer.render(scene, camera);
 }
+const restoredSave=loadGame();
 updatePlayerHealth();
 updateMana();
 updateProgression();
 updateEquipment();
-updateEquipment();
 updateLootUI();
 renderQuests();
+if(restoredSave) document.querySelector('#combat-message').textContent='前回の冒険を続きから再開したよ！';
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
