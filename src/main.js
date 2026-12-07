@@ -674,7 +674,7 @@ function closeNpcDialogue() {
 function interactWithNpc() {
   if(dialogueOpen) return;
   if(nearbyNpc) { openNpcDialogue(nearbyNpc); return; }
-  if(nearbyGate) { resetDungeonEncounter(); currentRegion='dungeon'; player.position.set(30,0,7.2); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='古代洞窟に入った！守護者が再び目覚める…'; scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; return; }
+  if(nearbyGate) { resetDungeonEncounter(); currentRegion='dungeon'; player.position.set(30,0,4.5); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='古代洞窟に入った！守護者が再び目覚める…'; scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; return; }
   if(nearbyExit) { currentRegion='village'; player.position.set(0,0,-21.5); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='村へ戻った'; scene.background.set('#9ab7c4'); scene.fog.color.set('#9ab7c4'); document.querySelector('.scene-label span').textContent='VILLAGE 01'; document.querySelector('.scene-label b').textContent='はじまりの村'; }
 }
 function renderQuests() {
@@ -1378,6 +1378,15 @@ function animate() {
     torso.scale.set(1.08,.88,1.08);
     player.position.addScaledVector(dodgeDirection, 10.5 * (dodgeTime / 0.24) * dt);
     player.rotation.y = Math.atan2(dodgeDirection.x, dodgeDirection.z);
+  }
+  // STEP 38: keep the player inside the cave chamber instead of walking through its walls.
+  if (currentRegion === 'dungeon') {
+    const boundedX = THREE.MathUtils.clamp(player.position.x, 19.95, 40.05);
+    const boundedZ = THREE.MathUtils.clamp(player.position.z, -10.05, 10.05);
+    if (boundedX !== player.position.x) velocity.x = 0;
+    if (boundedZ !== player.position.z) velocity.z = 0;
+    player.position.x = boundedX;
+    player.position.z = boundedZ;
   }
   if (dodgeTime<=0) { dodgeGroundRing.material.opacity=THREE.MathUtils.damp(dodgeGroundRing.material.opacity,0,16,dt); torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1,14,dt); torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1,14,dt); torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1,14,dt); }
   for(let i=landingEffects.length-1;i>=0;i--){
