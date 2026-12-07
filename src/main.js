@@ -301,6 +301,57 @@ const tip = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.28, 4), swordMetal);
 tip.position.set(0, 0.87, 0.02); tip.rotation.y = Math.PI / 4; sword.add(tip);
 sword.position.set(0, -0.48, 0.04);
 forearmPivots[1].add(sword);
+
+const weaponStyleGroup=new THREE.Group();
+const rodMat=new THREE.MeshStandardMaterial({color:'#8b75c9',metalness:.55,roughness:.25,emissive:'#51418d',emissiveIntensity:.65});
+const rodShaft=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,1.15,10),new THREE.MeshStandardMaterial({color:'#8b6a4b',roughness:.5}));
+rodShaft.position.y=.08; weaponStyleGroup.add(rodShaft);
+const rodHead=new THREE.Mesh(new THREE.OctahedronGeometry(.24,1),rodMat);
+rodHead.position.y=.78; weaponStyleGroup.add(rodHead);
+const rodRing=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,8,24),new THREE.MeshStandardMaterial({color:'#b9a3ff',metalness:.7,emissive:'#7863cb',emissiveIntensity:.7}));
+rodRing.position.y=.78; weaponStyleGroup.add(rodRing);
+weaponStyleGroup.position.set(0,-.48,.04);
+weaponStyleGroup.rotation.z=-.12;
+forearmPivots[1].add(weaponStyleGroup);
+const armorVisuals={
+  guardian:new THREE.Group(),
+  mystic:new THREE.Group()
+};
+const guardianMat=new THREE.MeshStandardMaterial({color:'#607b91',metalness:.72,roughness:.3});
+const goldTrim=new THREE.MeshStandardMaterial({color:'#d7bd7c',metalness:.8,roughness:.25});
+const mysticMat=new THREE.MeshStandardMaterial({color:'#8064ad',metalness:.22,roughness:.48,emissive:'#38275f',emissiveIntensity:.22});
+const chestPlate=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.72,5,10),guardianMat);
+chestPlate.position.y=1.27; chestPlate.scale.set(1.12,1.02,1.1); armorVisuals.guardian.add(chestPlate);
+for(const side of [-1,1]){
+  const pad=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),guardianMat);
+  pad.position.set(side*.48,1.7,0); pad.scale.set(1.25,.8,1.1); armorVisuals.guardian.add(pad);
+  const trim=new THREE.Mesh(new THREE.BoxGeometry(.48,.055,.12),goldTrim);
+  trim.position.set(side*.48,1.56,.16); armorVisuals.guardian.add(trim);
+}
+const robeMantle=new THREE.Mesh(new THREE.ConeGeometry(.62,.9,8,1,true),mysticMat);
+robeMantle.position.y=.82; robeMantle.rotation.x=Math.PI; armorVisuals.mystic.add(robeMantle);
+const robeShoulders=new THREE.Mesh(new THREE.SphereGeometry(.53,14,10),mysticMat);
+robeShoulders.position.y=1.62; robeShoulders.scale.set(1.2,.55,.8); armorVisuals.mystic.add(robeShoulders);
+const mysticEmblem=new THREE.Mesh(new THREE.OctahedronGeometry(.16,1),new THREE.MeshStandardMaterial({color:'#d8c4ff',emissive:'#a17bff',emissiveIntensity:1.2}));
+mysticEmblem.position.set(0,1.35,.43); armorVisuals.mystic.add(mysticEmblem);
+player.add(armorVisuals.guardian,armorVisuals.mystic);
+function applyEquipmentAppearance(){
+  sword.visible=equippedWeapon!=='arcane';
+  weaponStyleGroup.visible=equippedWeapon==='arcane';
+  if(equippedWeapon==='storm'){
+    swordMetal.color.set('#83d9f2'); swordMetal.emissive.set('#2585bb'); swordMetal.emissiveIntensity=.9;
+    guard.material.color.set('#82dff0');
+    tip.material=swordMetal;
+  } else {
+    swordMetal.color.set('#c9e8f2'); swordMetal.emissive.set('#254b60'); swordMetal.emissiveIntensity=.25;
+    guard.material.color.set('#c5a66a');
+  }
+  armorVisuals.guardian.visible=equippedArmor==='guardian';
+  armorVisuals.mystic.visible=equippedArmor==='mystic';
+  bodyMat.color.set(equippedArmor==='mystic'?'#bba6dc':'#d9e4ec');
+  limbMat.color.set(equippedArmor==='guardian'?'#71889b':'#34465a');
+}
+
 const slashEffect = new THREE.Mesh(
   new THREE.TorusGeometry(1.05, 0.055, 8, 32, Math.PI * 0.9),
   new THREE.MeshBasicMaterial({ color: '#9beaff', transparent: true, opacity: 0, depthWrite: false })
@@ -688,6 +739,7 @@ function updateEquipment() {
   document.querySelector('#gear-bonus').textContent=`攻撃 ×${weapon.attack.toFixed(2)} / 魔法 ×${weapon.magic.toFixed(2)} / 防御 +${armor.defense}`;
   document.querySelector('#weapon-select').value=equippedWeapon;
   document.querySelector('#armor-select').value=equippedArmor;
+  applyEquipmentAppearance();
 }
 let playerMaxHp = 100;
 let playerMaxMp = 100;
@@ -1108,6 +1160,7 @@ function animate() {
 updatePlayerHealth();
 updateMana();
 updateProgression();
+updateEquipment();
 updateEquipment();
 updateLootUI();
 renderQuests();
