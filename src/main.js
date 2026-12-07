@@ -13,6 +13,8 @@ app.innerHTML = `
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
       <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button><button id="quest-open" class="inventory-open quest-open">クエスト一覧</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section>
 <section id="quest-modal" class="inventory-modal"><div class="inventory-window quest-window"><header><div><small>ADVENTURE LOG</small><h2>クエスト</h2></div><button id="quest-close" aria-label="閉じる">×</button></header><div id="quest-list" class="quest-list"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+<div id="npc-prompt" class="npc-prompt">Eキーで話しかける</div>
+<section id="dialogue-modal" class="dialogue-modal"><div class="dialogue-card"><div class="dialogue-kicker">FIELD NPC</div><h2 id="dialogue-name">旅の案内人</h2><p id="dialogue-text"></p><div id="dialogue-actions" class="dialogue-actions"></div><button id="dialogue-close" class="dialogue-close">閉じる</button></div></section>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -24,7 +26,7 @@ app.innerHTML = `
         </div>
       </section>
       <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button></div></div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button><button id="mobile-talk">会話</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -85,6 +87,31 @@ function addTree(x, z, scale = 1) {
   scene.add(crown);
 }
 [[-8,-5,1.2],[-6,4,0.9],[8,-3,1.1],[10,5,1.3],[-12,1,1],[4,8,0.8]].forEach(v => addTree(...v));
+
+function createTownNpc(x,z,role,coatColor) {
+  const npc=new THREE.Group();
+  const coat=new THREE.MeshStandardMaterial({color:coatColor,roughness:0.78});
+  const skin=new THREE.MeshStandardMaterial({color:'#e7c5a8',roughness:0.8});
+  const hair=new THREE.MeshStandardMaterial({color:role==='案内人'?'#70513b':'#34404d',roughness:0.85});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.62,5,10),coat);
+  body.position.y=1.05; body.castShadow=true; npc.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,16,12),skin);
+  head.position.y=1.82; head.castShadow=true; npc.add(head);
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.285,16,10,0,Math.PI*2,0,Math.PI*.58),hair);
+  hairCap.position.y=1.91; npc.add(hairCap);
+  for(const side of [-1,1]) {
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.35,4,8),coat);
+    arm.position.set(side*.4,1.12,0); arm.rotation.z=side*.12; npc.add(arm);
+  }
+  const marker=new THREE.Mesh(new THREE.OctahedronGeometry(.18),new THREE.MeshBasicMaterial({color:role==='案内人'?'#f4d477':'#8bd8e8'}));
+  marker.position.y=2.55; npc.add(marker);
+  npc.position.set(x,0,z); npc.userData={role,marker};
+  scene.add(npc);
+  return npc;
+}
+const questGuide=createTownNpc(-1.9,-1.9,'案内人','#557b9e');
+const traderNpc=createTownNpc(2.0,-1.9,'商人','#8a6b9b');
+
 
 const path = new THREE.Mesh(
   new THREE.PlaneGeometry(3.2, 42),
@@ -270,6 +297,42 @@ function updateQuestProgress(kind,amount=1) {
   }
   renderQuests();
   updateLootUI();
+}
+let nearbyNpc=null;
+let dialogueOpen=false;
+function openNpcDialogue(npc) {
+  if(!npc)return;
+  dialogueOpen=true;
+  const guide=npc.userData.role==='案内人';
+  document.querySelector('#dialogue-name').textContent=guide?'旅の案内人 リオ':'旅商人 ノア';
+  document.querySelector('#dialogue-text').textContent=guide
+    ?'ようこそ、冒険者。草原の魔物が活発になっているんだ。まずは討伐の依頼を受けてみないか？'
+    :'旅の品を集めているところだよ。今は準備中だけど、いつか装備や道具を交換できるようにするね。';
+  const actions=document.querySelector('#dialogue-actions');
+  actions.innerHTML=guide
+    ?'<button data-npc-quest="first_hunt">討伐依頼を受ける</button><button data-npc-quest="gather">素材回収の依頼を受ける</button>'
+    :'<span class="dialogue-note">商店は準備中</span>';
+  actions.querySelectorAll('[data-npc-quest]').forEach(button=>button.addEventListener('click',()=>{
+    const id=button.dataset.npcQuest;
+    questState[id].accepted=true;
+    renderQuests();
+    document.querySelector('#combat-message').textContent=questData.find(q=>q.id===id).title+'を受注した！';
+    document.querySelector('#dialogue-text').textContent='依頼を引き受けてくれて助かるよ。達成状況はクエスト一覧から確認できるよ。';
+    actions.innerHTML='<button id="npc-open-quests">クエスト一覧を見る</button>';
+    document.querySelector('#npc-open-quests').addEventListener('click',()=>{
+      document.querySelector('#dialogue-modal').classList.remove('visible');dialogueOpen=false;
+      renderQuests();document.querySelector('#quest-modal').classList.add('visible');
+    });
+  }));
+  document.querySelector('#dialogue-modal').classList.add('visible');
+}
+function closeNpcDialogue() {
+  dialogueOpen=false;
+  document.querySelector('#dialogue-modal').classList.remove('visible');
+}
+function interactWithNpc() {
+  if(dialogueOpen) return;
+  if(nearbyNpc) openNpcDialogue(nearbyNpc);
 }
 function renderQuests() {
   const root=document.querySelector('#quest-list');
@@ -608,6 +671,7 @@ const keys = new Set();
 window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') toggleCamera();
+  if (e.code === 'KeyE' && !e.repeat) interactWithNpc();
   if (e.code === 'KeyJ' && !e.repeat) triggerAttack();
   if (!e.repeat && e.code === 'Digit1') castSpell('fire');
   if (!e.repeat && e.code === 'Digit2') castSpell('ice');
@@ -617,6 +681,9 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
+document.querySelector('#mobile-talk').addEventListener('click',interactWithNpc);
+document.querySelector('#dialogue-close').addEventListener('click',closeNpcDialogue);
+document.querySelector('#dialogue-modal').addEventListener('click',e=>{if(e.target.id==='dialogue-modal')closeNpcDialogue();});
 document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
 document.querySelector('#mobile-attack').addEventListener('pointerdown', triggerAttack);
 document.querySelector('#spell-fire').addEventListener('click',()=>castSpell('fire'));
@@ -695,6 +762,13 @@ resize();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  nearbyNpc=null;
+  for(const npc of [questGuide,traderNpc]) {
+    npc.userData.marker.rotation.y+=dt*1.5;
+    npc.userData.marker.position.y=2.55+Math.sin(clock.elapsedTime*2.4)*.08;
+    if(player.position.distanceTo(npc.position)<3.2 && (!nearbyNpc || player.position.distanceTo(npc.position)<player.position.distanceTo(nearbyNpc.position))) nearbyNpc=npc;
+  }
+  document.querySelector('#npc-prompt').classList.toggle('visible',!!nearbyNpc&&!dialogueOpen);
   playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
