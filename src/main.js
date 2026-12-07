@@ -220,6 +220,34 @@ function castSpell(type) {
   activeSpells.push({mesh:orb,direction,spec,life:1.8,type});
   document.querySelector('#combat-message').textContent = `${spec.name}！`;
 }
+
+function damageEnemy(enemy, amount, color='#ffb0a0') {
+  const data=enemy.userData;
+  if(!data.alive) return;
+  data.hp=Math.max(0,data.hp-amount);
+  data.hitFlash=0.24;
+  data.flashColor=color;
+  const ratio=data.hp/data.maxHp;
+  data.barFill.scale.x=Math.max(0.001,ratio);
+  data.barFill.position.x=-0.43*(1-ratio);
+  if(data.hp<=0) {
+    data.alive=false; enemy.visible=false; defeatCount++;
+    document.querySelector('#defeat-count').textContent=defeatCount;
+    document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'敵を撃破！次の敵を探そう';
+  }
+}
+function addImpactBurst(position,color,scale=1) {
+  const burst=new THREE.Mesh(new THREE.SphereGeometry(0.42*scale,14,12),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.65,wireframe:true}));
+  burst.position.copy(position); scene.add(burst);
+  const started=clock.elapsedTime;
+  const animateBurst=()=>{
+    const t=(clock.elapsedTime-started)/0.28;
+    if(t>=1){scene.remove(burst);burst.geometry.dispose();burst.material.dispose();return;}
+    burst.scale.setScalar(1+t*2.2); burst.material.opacity=0.65*(1-t);
+    requestAnimationFrame(animateBurst);
+  };
+  requestAnimationFrame(animateBurst);
+}
 function updateSpells(dt) {
   for (let i=activeSpells.length-1;i>=0;i--) {
     const spell=activeSpells[i];
@@ -234,19 +262,27 @@ function updateSpells(dt) {
     if(impact) {
       for(const enemy of enemies) {
         if(!enemy.userData.alive || enemy.position.distanceTo(spell.mesh.position)>spell.spec.radius+0.7) continue;
-        enemy.userData.hp=Math.max(0,enemy.userData.hp-spell.spec.damage);
-        enemy.userData.hitFlash=0.22;
-        const ratio=enemy.userData.hp/enemy.userData.maxHp;
-        enemy.userData.barFill.scale.x=Math.max(0.001,ratio);
-        enemy.userData.barFill.position.x=-0.43*(1-ratio);
-        if(enemy.userData.hp<=0) {
-          enemy.userData.alive=false; enemy.visible=false; defeatCount++;
-          document.querySelector('#defeat-count').textContent=defeatCount;
-          document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'魔法で敵を撃破！';
+        damageEnemy(enemy,spell.spec.damage,spell.spec.color);
+        const push=enemy.position.clone().sub(player.position); push.y=0;
+        if(push.lengthSq()>0.001) { push.normalize(); enemy.userData.knockback.addScaledVector(push,spell.type==='fire'?3.8:spell.type==='lightning'?2.8:1.2); }
+        if(spell.type==='fire') enemy.userData.burnTime=2.4;
+        if(spell.type==='ice') enemy.userData.frozenTime=1.35;
+        if(spell.type==='lightning') {
+          const chained=enemies.filter(other=>other!==enemy && other.userData.alive && other.position.distanceTo(enemy.position)<4.2)
+            .sort((a,b)=>a.position.distanceToSquared(enemy.position)-b.position.distanceToSquared(enemy.position))[0];
+          if(chained) {
+            damageEnemy(chained,24,'#d5a4ff');
+            const points=[enemy.position.clone().add(new THREE.Vector3(0,1.1,0)),chained.position.clone().add(new THREE.Vector3(0,1.1,0))];
+            const delta=points[1].clone().sub(points[0]);
+            const bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,delta.length(),6),new THREE.MeshBasicMaterial({color:'#d5a4ff'}));
+            bolt.position.copy(points[0]).add(points[1]).multiplyScalar(0.5);
+            bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+            scene.add(bolt); setTimeout(()=>{scene.remove(bolt);bolt.geometry.dispose();bolt.material.dispose();},160);
+            addImpactBurst(chained.position.clone().add(new THREE.Vector3(0,1,0)),'#d5a4ff',0.7);
+          }
         }
       }
-      const burst=new THREE.Mesh(new THREE.SphereGeometry(spell.spec.radius*0.55,12,10),new THREE.MeshBasicMaterial({color:spell.spec.color,transparent:true,opacity:0.28,wireframe:true}));
-      burst.position.copy(spell.mesh.position); scene.add(burst);
+      addImpactBurst(spell.mesh.position,spell.spec.color,spell.type==='fire'?1.4:1);
       scene.remove(spell.mesh); spell.mesh.geometry.dispose(); spell.mesh.material.dispose();
       setTimeout(()=>{scene.remove(burst);burst.geometry.dispose();burst.material.dispose();},180);
       activeSpells.splice(i,1);
@@ -273,7 +309,7 @@ for (let index = 0; index < enemyPositions.length; index++) {
   const barFill = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.055, 0.07), new THREE.MeshBasicMaterial({ color: '#e45d68' }));
   barFill.position.set(0, 2.35, 0.04); enemy.add(barFill);
   enemy.position.set(enemyPositions[index][0], 0, enemyPositions[index][1]);
-  enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7, attackCooldown: 0.7 + index * 0.35, windup: 0 };
+  enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7, attackCooldown: 0.7 + index * 0.35, windup: 0, frozenTime: 0, burnTime: 0, burnTick: 0, knockback: new THREE.Vector3(), flashColor: '#ffb0a0' };
   scene.add(enemy);
   enemies.push(enemy);
 }
@@ -550,17 +586,32 @@ function animate() {
     const toPlayer = player.position.clone().sub(enemy.position);
     toPlayer.y = 0;
     const distance = toPlayer.length();
-    if (distance > 1.55 && distance < 22 && respawnTimer <= 0) {
+    data.frozenTime=Math.max(0,data.frozenTime-dt);
+    if(data.burnTime>0) {
+      data.burnTime=Math.max(0,data.burnTime-dt); data.burnTick-=dt;
+      if(data.burnTick<=0) { data.burnTick=0.6; damageEnemy(enemy,5,'#ff854c'); addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,1,0)),'#ff854c',0.35); }
+    }
+    enemy.position.addScaledVector(data.knockback,dt);
+    data.knockback.multiplyScalar(Math.exp(-7*dt));
+    if(data.frozenTime>0) {
+      data.body.material.color.set('#8deaff'); data.head.material.color.set('#8deaff');
+      data.body.scale.y=0.96; data.head.scale.setScalar(1.04);
+    } else {
+      data.body.material.color.set(data.hitFlash>0?data.flashColor:'#526273');
+      data.head.material.color.set(data.hitFlash>0?data.flashColor:'#526273');
+      data.body.scale.y=1; data.head.scale.setScalar(1);
+    }
+    if (data.frozenTime<=0 && distance > 1.55 && distance < 22 && respawnTimer <= 0) {
       toPlayer.normalize();
       enemy.position.addScaledVector(toPlayer, dt * 1.15);
       enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
     }
     data.attackCooldown = Math.max(0, data.attackCooldown - dt);
-    if (distance < 1.72 && data.attackCooldown <= 0 && respawnTimer <= 0) {
+    if (data.frozenTime<=0 && distance < 1.72 && data.attackCooldown <= 0 && respawnTimer <= 0) {
       data.windup = 0.28;
       data.attackCooldown = 1.25;
     }
-    if (data.windup > 0) {
+    if (data.frozenTime<=0 && data.windup > 0) {
       data.windup = Math.max(0, data.windup - dt);
       const telegraph = 1 - data.windup / 0.28;
       data.body.position.z = -0.18 * telegraph;
@@ -573,8 +624,10 @@ function animate() {
     enemy.position.y = Math.sin(data.phase) * 0.035;
     if (data.hitFlash > 0) {
       data.hitFlash = Math.max(0, data.hitFlash - dt);
-      data.body.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
-      data.head.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
+      if(data.frozenTime<=0) {
+        data.body.material.color.set(data.hitFlash > 0 ? data.flashColor : '#526273');
+        data.head.material.color.set(data.hitFlash > 0 ? data.flashColor : '#526273');
+      }
     }
   }
   if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
