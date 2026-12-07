@@ -387,6 +387,10 @@ const ironCap=new THREE.Mesh(new THREE.SphereGeometry(.335,18,12,0,Math.PI*2,0,M
 ironCap.position.y=2.12; cosmeticGear.helmet.add(ironCap);
 const helmetRidge=new THREE.Mesh(new THREE.BoxGeometry(.09,.28,.12),goldTrim);
 helmetRidge.position.set(0,2.39,.02); cosmeticGear.helmet.add(helmetRidge);
+const circletRing=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,8,36),goldTrim);
+circletRing.position.set(0,2.16,0); circletRing.rotation.x=Math.PI/2; cosmeticGear.helmet.add(circletRing);
+const circletGem=new THREE.Mesh(new THREE.OctahedronGeometry(.085,1),cyanGearMat);
+circletGem.position.set(0,2.34,.275); cosmeticGear.helmet.add(circletGem);
 for(const side of [-1,1]){
   const glove=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),leatherGearMat);
   glove.position.set(side*.56,1.13,.02); cosmeticGear.gloves.add(glove);
@@ -403,9 +407,9 @@ function applyCosmeticGear(){
   cosmeticGear.helmet.visible=cosmeticSelections.helmet!=='none';
   cosmeticGear.gloves.visible=cosmeticSelections.gloves!=='none';
   cosmeticGear.boots.visible=cosmeticSelections.boots!=='none';
-  if(cosmeticSelections.helmet==='circlet'){
-    ironCap.visible=false; helmetRidge.visible=false;
-  }else{ironCap.visible=true;helmetRidge.visible=true;}
+  const isCirclet=cosmeticSelections.helmet==='circlet';
+  ironCap.visible=!isCirclet; helmetRidge.visible=!isCirclet;
+  circletRing.visible=isCirclet; circletGem.visible=isCirclet;
   const isIron=cosmeticSelections.gloves==='iron'||cosmeticSelections.boots==='iron';
   leatherGearMat.color.set(isIron?'#8499aa':'#60483b');
   leatherGearMat.metalness=isIron?.72:0;
