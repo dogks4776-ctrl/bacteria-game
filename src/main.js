@@ -238,6 +238,10 @@ path.rotation.x = -Math.PI / 2;
 path.position.set(0, 0.025, -7);
 scene.add(path);
 
+let cameraShake=0,cameraPulse=0,spellFlash=0,spellFlashColor='#ffffff';
+const spellFlashLayer=document.createElement('div');
+spellFlashLayer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:5;opacity:0;mix-blend-mode:screen;transition:none;';
+sceneRoot.style.position='relative';sceneRoot.appendChild(spellFlashLayer);
 const player = new THREE.Group();
 let castVisualTime=0;
 let castVisualColor='#ff854c';
@@ -495,6 +499,9 @@ function castSpell(type) {
   if(!spec || spellCooldowns[type]>0 || playerMp<spec.cost || respawnTimer>0) return;
   playerMp-=spec.cost; spellCooldowns[type]=spec.cooldown; updateMana();
   castVisualTime=.34; castVisualColor=spec.color; castingEffect.visible=true;
+  cameraShake=Math.max(cameraShake,type==='fire'?.22:type==='lightning'?.18:.12);
+  cameraPulse=Math.max(cameraPulse,type==='fire'?5:type==='lightning'?3.5:2.5);
+  spellFlash=Math.max(spellFlash,type==='fire'?.22:type==='lightning'?.18:.14);spellFlashColor=spec.color;
   castingAura.material.color.set(spec.color); castingRings.forEach(r=>r.material.color.set(spec.color));
   castingEffect.position.set(.68,1.08,.38); castingEffect.scale.setScalar(.65);
   const target=enemies.filter(e=>e.userData.alive).sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
@@ -739,6 +746,9 @@ function addImpactBurst(position,color,scale=1) {
   requestAnimationFrame(animateBurst);
 }
 function addElementalImpact(position,type,color){
+  cameraShake=Math.max(cameraShake,type==='fire'?.42:type==='lightning'?.34:.25);
+  cameraPulse=Math.max(cameraPulse,type==='fire'?7:type==='lightning'?5:3.5);
+  spellFlash=Math.max(spellFlash,type==='fire'?.32:type==='lightning'?.26:.2);spellFlashColor=color;
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.45,.045,8,36),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
   ring.rotation.x=Math.PI/2; ring.position.copy(position); ring.position.y+=.08; scene.add(ring);
   const started=clock.elapsedTime;
@@ -1486,10 +1496,21 @@ function animate() {
       document.querySelector('#combat-message').textContent = '復帰したよ！敵の攻撃に気をつけよう';
     }
   }
+  cameraShake=Math.max(0,cameraShake-dt*1.9);
+  cameraPulse=Math.max(0,cameraPulse-dt*18);
+  spellFlash=Math.max(0,spellFlash-dt*2.8);
+  spellFlashLayer.style.background=spellFlashColor;
+  spellFlashLayer.style.opacity=String(spellFlash*.42);
   const target = player.position.clone().add(new THREE.Vector3(0, cameraMode === 'FPS' ? 2.0 : 1.3, 0));
   const distance = cameraMode === 'FPS' ? 0.12 : 7.5;
   const desired = target.clone().add(new THREE.Vector3(Math.sin(yaw) * distance, Math.sin(pitch) * distance + (cameraMode === 'FPS' ? 0 : 2.0), Math.cos(yaw) * distance));
   camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
+  if(cameraShake>0){
+    const shake= cameraShake*(cameraMode==='FPS'?1:.72);
+    camera.position.x+=(Math.sin(clock.elapsedTime*47)+Math.sin(clock.elapsedTime*73)*.45)*shake*.045;
+    camera.position.y+=(Math.cos(clock.elapsedTime*59)+Math.sin(clock.elapsedTime*37)*.35)*shake*.035;
+  }
+  camera.fov=THREE.MathUtils.damp(camera.fov,55+cameraPulse,12,dt);camera.updateProjectionMatrix();
   camera.lookAt(target.clone().add(new THREE.Vector3(-Math.sin(yaw) * 3, pitch * 2, -Math.cos(yaw) * 3)));
   rune.rotation.z += dt * 0.25;
   renderer.render(scene, camera);
