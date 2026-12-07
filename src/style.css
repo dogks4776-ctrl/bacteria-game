@@ -97,3 +97,17 @@ button { font: inherit; }
   .mobile-actions { gap: 6px; }
   .mobile-actions button { width: 48px; height: 48px; font-size: 11px; }
 }
+
+
+.player-mana { margin-top: 5px; display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 7px; color: rgba(240,247,250,.78); font-size: 8px; }
+.player-mana span { color: #b9a0ff; font-weight: 800; letter-spacing: .08em; }
+.mana-track { height: 6px; min-width: 55px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.16); }
+.mana-track i { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#8e7bff,#8bdcff); transition: width .18s ease; }
+.player-mana b { color: #fff; font-size: 8px; font-weight: 600; white-space: nowrap; }
+.spell-bar { position: absolute; z-index: 3; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 8px; }
+.spell-bar button { min-width: 82px; padding: 9px 12px; border: 1px solid rgba(174,190,255,.45); border-radius: 6px; color: #e8edff; background: rgba(19,24,43,.78); backdrop-filter: blur(8px); font: inherit; font-size: 11px; cursor: pointer; }
+.spell-bar button:active { background: rgba(102,111,190,.8); transform: translateY(1px); }
+@media (max-width: 700px) {
+  .spell-bar { bottom: 88px; gap: 5px; width: calc(100% - 24px); justify-content: center; }
+  .spell-bar button { min-width: 0; flex: 1; padding: 9px 4px; font-size: 10px; }
+}
