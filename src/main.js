@@ -109,6 +109,40 @@ function createTownNpc(x,z,role,coatColor) {
   scene.add(npc);
   return npc;
 }
+
+function createVillageBuilding(x,z,scale=1,wallColor='#c9b89a',roofColor='#5d6672') {
+  const group=new THREE.Group();
+  const wall=new THREE.Mesh(new THREE.BoxGeometry(4*scale,2.7*scale,3.4*scale),new THREE.MeshStandardMaterial({color:wallColor,roughness:.92}));
+  wall.position.y=1.35*scale; wall.castShadow=true; wall.receiveShadow=true; group.add(wall);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.05*scale,1.65*scale,4),new THREE.MeshStandardMaterial({color:roofColor,roughness:.88}));
+  roof.position.y=3.45*scale; roof.rotation.y=Math.PI/4; roof.castShadow=true; group.add(roof);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(.82*scale,1.65*scale,.12*scale),new THREE.MeshStandardMaterial({color:'#493b32',roughness:.9}));
+  door.position.set(0,.82*scale,1.76*scale); group.add(door);
+  for(const side of [-1,1]) {
+    const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.62*scale,.72*scale,.1*scale),new THREE.MeshStandardMaterial({color:'#8fc5cf',emissive:'#315d68',emissiveIntensity:.25,roughness:.35}));
+    windowMesh.position.set(side*1.18*scale,1.55*scale,1.76*scale); group.add(windowMesh);
+  }
+  group.position.set(x,0,z); scene.add(group); return group;
+}
+createVillageBuilding(-6.2,5.2,1.05,'#c9b89a','#596b78');
+createVillageBuilding(6.4,6.8,.92,'#b9c8b2','#765b53');
+createVillageBuilding(-7.8,11.5,.78,'#c5c0aa','#586c65');
+
+const dungeonGate=new THREE.Group();
+const stoneMat=new THREE.MeshStandardMaterial({color:'#66717b',roughness:.9});
+for(const side of [-1,1]) {
+  const pillar=new THREE.Mesh(new THREE.BoxGeometry(.8,4.2,.9),stoneMat);
+  pillar.position.set(side*2,2.1,0); pillar.castShadow=true; dungeonGate.add(pillar);
+}
+const lintel=new THREE.Mesh(new THREE.BoxGeometry(4.8,.85,.95),stoneMat);
+lintel.position.set(0,4.15,0); lintel.castShadow=true; dungeonGate.add(lintel);
+const portal=new THREE.Mesh(new THREE.CircleGeometry(1.65,48),new THREE.MeshBasicMaterial({color:'#65d9e8',transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
+portal.position.set(0,2.15,-.12); dungeonGate.add(portal);
+const portalRing=new THREE.Mesh(new THREE.TorusGeometry(1.72,.09,12,64),new THREE.MeshBasicMaterial({color:'#9cf4ff',transparent:true,opacity:.9}));
+portalRing.position.set(0,2.15,-.08); dungeonGate.add(portalRing);
+const gateLight=new THREE.PointLight('#66dff5',3.2,11); gateLight.position.set(0,2.1,1.1); dungeonGate.add(gateLight);
+dungeonGate.position.set(0,0,-26); scene.add(dungeonGate);
+
 const questGuide=createTownNpc(-1.9,-1.9,'案内人','#557b9e');
 const traderNpc=createTownNpc(2.0,-1.9,'商人','#8a6b9b');
 
@@ -299,6 +333,7 @@ function updateQuestProgress(kind,amount=1) {
   updateLootUI();
 }
 let nearbyNpc=null;
+let nearbyGate=false;
 let dialogueOpen=false;
 function openNpcDialogue(npc) {
   if(!npc)return;
@@ -332,7 +367,8 @@ function closeNpcDialogue() {
 }
 function interactWithNpc() {
   if(dialogueOpen) return;
-  if(nearbyNpc) openNpcDialogue(nearbyNpc);
+  if(nearbyNpc) { openNpcDialogue(nearbyNpc); return; }
+  if(nearbyGate) document.querySelector('#combat-message').textContent='古代遺跡の門だ。奥から不思議な光が漏れている…（ダンジョン探索は次の拡張で解放）';
 }
 function renderQuests() {
   const root=document.querySelector('#quest-list');
@@ -763,12 +799,17 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   nearbyNpc=null;
+  nearbyGate=player.position.distanceTo(dungeonGate.position)<4.2;
+  portalRing.rotation.z+=dt*.45;
+  portal.material.opacity=.28+Math.sin(clock.elapsedTime*2.2)*.12;
   for(const npc of [questGuide,traderNpc]) {
     npc.userData.marker.rotation.y+=dt*1.5;
     npc.userData.marker.position.y=2.55+Math.sin(clock.elapsedTime*2.4)*.08;
     if(player.position.distanceTo(npc.position)<3.2 && (!nearbyNpc || player.position.distanceTo(npc.position)<player.position.distanceTo(nearbyNpc.position))) nearbyNpc=npc;
   }
-  document.querySelector('#npc-prompt').classList.toggle('visible',!!nearbyNpc&&!dialogueOpen);
+  const prompt=document.querySelector('#npc-prompt');
+  prompt.textContent=nearbyGate?'Eキーで遺跡の門を調べる':'Eキーで話しかける';
+  prompt.classList.toggle('visible',(!!nearbyNpc||nearbyGate)&&!dialogueOpen);
   playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
