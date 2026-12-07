@@ -107,11 +107,41 @@ player.add(head);
 const hair = new THREE.Mesh(new THREE.SphereGeometry(0.325, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), darkMat);
 hair.position.y = 2.13;
 player.add(hair);
-for (const x of [-0.22, 0.22]) {
-  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.52, 4, 8), darkMat);
-  leg.position.set(x, 0.42, 0);
-  leg.castShadow = true;
-  player.add(leg);
+// Articulated character rig: shoulder, elbow, hip and knee pivots.
+const armPivots = [];
+const forearmPivots = [];
+const legPivots = [];
+const lowerLegPivots = [];
+const limbMat = new THREE.MeshStandardMaterial({ color: '#34465a', roughness: 0.72 });
+function makeLimb(parent, material, radius, length, yOffset) {
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 5, 10), material);
+  mesh.position.y = yOffset;
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+for (const side of [-1, 1]) {
+  const shoulder = new THREE.Group();
+  shoulder.position.set(side * 0.48, 1.68, 0);
+  player.add(shoulder);
+  makeLimb(shoulder, bodyMat, 0.16, 0.34, -0.23);
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.48;
+  shoulder.add(elbow);
+  makeLimb(elbow, limbMat, 0.125, 0.3, -0.2);
+  armPivots.push(shoulder);
+  forearmPivots.push(elbow);
+
+  const hip = new THREE.Group();
+  hip.position.set(side * 0.22, 0.78, 0);
+  player.add(hip);
+  makeLimb(hip, limbMat, 0.145, 0.3, -0.22);
+  const knee = new THREE.Group();
+  knee.position.y = -0.45;
+  hip.add(knee);
+  makeLimb(knee, darkMat, 0.12, 0.28, -0.18);
+  legPivots.push(hip);
+  lowerLegPivots.push(knee);
 }
 player.position.set(0, 0, 1.8);
 scene.add(player);
@@ -152,7 +182,7 @@ hairSwatches.addEventListener('click', e => {
   const swatch = e.target.closest('.swatch');
   if (!swatch) return;
   hairSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('selected', el === swatch));
-  hair.color.set(swatch.dataset.color);
+  hair.material.color.set(swatch.dataset.color);
 });
 armorSwatches.addEventListener('click', e => {
   const swatch = e.target.closest('.swatch');
@@ -239,6 +269,9 @@ renderer.domElement.addEventListener('pointermove', e => {
 
 let jumpVelocity = 0;
 let grounded = true;
+const velocity = new THREE.Vector3();
+let locomotionPhase = 0;
+let smoothedSpeed = 0;
 const clock = new THREE.Clock();
 function resize() {
   const w = sceneRoot.clientWidth || 1;
@@ -262,15 +295,40 @@ function animate() {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
   move.addScaledVector(right, virtualX);
   move.addScaledVector(forward, -virtualY);
-  if (move.lengthSq() > 0) {
-    move.normalize();
-    player.position.addScaledVector(move, 4.2 * dt);
-    player.rotation.y = Math.atan2(move.x, move.z);
+  const hasInput = move.lengthSq() > 0.0001;
+  if (hasInput) move.normalize();
+  const targetSpeed = hasInput ? 4.2 : 0;
+  smoothedSpeed = THREE.MathUtils.damp(smoothedSpeed, targetSpeed, 11, dt);
+  velocity.x = THREE.MathUtils.damp(velocity.x, move.x * targetSpeed, 12, dt);
+  velocity.z = THREE.MathUtils.damp(velocity.z, move.z * targetSpeed, 12, dt);
+  player.position.x += velocity.x * dt;
+  player.position.z += velocity.z * dt;
+  if (hasInput) {
+    const targetRotation = Math.atan2(move.x, move.z);
+    const angleDelta = Math.atan2(Math.sin(targetRotation - player.rotation.y), Math.cos(targetRotation - player.rotation.y));
+    player.rotation.y += angleDelta * (1 - Math.exp(-14 * dt));
   }
+  const moving = smoothedSpeed > 0.12 && grounded;
+  if (moving) locomotionPhase += dt * (5.5 + smoothedSpeed * 1.2);
+  const stride = moving ? Math.sin(locomotionPhase) : 0;
+  const stride2 = moving ? Math.sin(locomotionPhase + Math.PI) : 0;
+  legPivots.forEach((pivot, i) => {
+    pivot.rotation.x = stride * 0.62 * (i === 0 ? 1 : -1);
+    lowerLegPivots[i].rotation.x = Math.max(0, -stride * (i === 0 ? 1 : -1)) * 0.85;
+  });
+  armPivots.forEach((pivot, i) => {
+    pivot.rotation.x = -stride * 0.48 * (i === 0 ? 1 : -1) - 0.12;
+    forearmPivots[i].rotation.x = -0.18 - Math.max(0, stride2) * 0.28;
+  });
+  torso.position.y = 1.25 + (moving ? Math.abs(Math.sin(locomotionPhase * 2)) * 0.035 : Math.sin(clock.elapsedTime * 1.8) * 0.012);
+  head.position.y = 2.05 + (moving ? Math.abs(Math.sin(locomotionPhase * 2)) * 0.025 : Math.sin(clock.elapsedTime * 1.8 + 0.4) * 0.012);
   if (keys.has('Space') && grounded) { jumpVelocity = 6.5; grounded = false; }
   jumpVelocity -= 18 * dt;
   player.position.y += jumpVelocity * dt;
   if (player.position.y <= 0) { player.position.y = 0; jumpVelocity = 0; grounded = true; }
+  const jumpPose = grounded ? 0 : THREE.MathUtils.clamp(jumpVelocity * 0.09, -0.55, 0.55);
+  legPivots.forEach((pivot, i) => { pivot.rotation.x += (jumpPose * (i === 0 ? -0.55 : -0.55) - pivot.rotation.x) * Math.min(1, dt * 9); });
+  armPivots.forEach((pivot, i) => { pivot.rotation.z = (i === 0 ? -1 : 1) * (moving ? 0.04 : 0.015); });
   const target = player.position.clone().add(new THREE.Vector3(0, cameraMode === 'FPS' ? 2.0 : 1.3, 0));
   const distance = cameraMode === 'FPS' ? 0.12 : 7.5;
   const desired = target.clone().add(new THREE.Vector3(Math.sin(yaw) * distance, Math.sin(pitch) * distance + (cameraMode === 'FPS' ? 0 : 2.0), Math.cos(yaw) * distance));
