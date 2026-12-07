@@ -128,3 +128,16 @@ button { font: inherit; }
   .progress-panel { margin-top: 6px; padding-top: 5px; }
   .stat-upgrades button { font-size: 7px; padding: 5px 1px; }
 }
+
+
+.gear-panel { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.13); display: grid; gap: 5px; }
+.gear-title { color: #e7edf3; font-size: 9px; letter-spacing: .12em; }
+.gear-panel label { display: grid; grid-template-columns: 34px minmax(0,1fr); align-items: center; gap: 5px; color: rgba(240,247,250,.7); font-size: 8px; }
+.gear-panel select { width: 100%; min-width: 0; padding: 5px 4px; border: 1px solid rgba(190,205,225,.25); border-radius: 4px; color: #eef3fa; background: rgba(20,29,42,.9); font: inherit; font-size: 8px; }
+.gear-bonus { color: #d7c6ff; font-size: 8px; line-height: 1.4; }
+@media (max-width: 700px) {
+  .gear-panel { gap: 4px; }
+  .gear-panel label { grid-template-columns: 30px minmax(0,1fr); }
+  .gear-panel select { padding: 4px 2px; font-size: 7px; }
+  .gear-bonus { font-size: 7px; }
+}
