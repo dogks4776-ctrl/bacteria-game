@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div></div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -263,7 +263,7 @@ function updateSpells(dt) {
     if(impact) {
       for(const enemy of enemies) {
         if(!enemy.userData.alive || enemy.position.distanceTo(spell.mesh.position)>spell.spec.radius+0.7) continue;
-        damageEnemy(enemy,spell.spec.damage,spell.spec.color);
+        damageEnemy(enemy,spell.spec.damage * weaponCatalog[equippedWeapon].magic,spell.spec.color);
         const push=enemy.position.clone().sub(player.position); push.y=0;
         if(push.lengthSq()>0.001) { push.normalize(); enemy.userData.knockback.addScaledVector(push,spell.type==='fire'?3.8:spell.type==='lightning'?2.8:1.2); }
         if(spell.type==='fire') enemy.userData.burnTime=2.4;
@@ -272,7 +272,7 @@ function updateSpells(dt) {
           const chained=enemies.filter(other=>other!==enemy && other.userData.alive && other.position.distanceTo(enemy.position)<4.2)
             .sort((a,b)=>a.position.distanceToSquared(enemy.position)-b.position.distanceToSquared(enemy.position))[0];
           if(chained) {
-            damageEnemy(chained,24,'#d5a4ff');
+            damageEnemy(chained,24 * weaponCatalog[equippedWeapon].magic,'#d5a4ff');
             const points=[enemy.position.clone().add(new THREE.Vector3(0,1.1,0)),chained.position.clone().add(new THREE.Vector3(0,1.1,0))];
             const delta=points[1].clone().sub(points[0]);
             const bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,delta.length(),6),new THREE.MeshBasicMaterial({color:'#d5a4ff'}));
@@ -321,6 +321,24 @@ let playerXp = 0;
 let skillPoints = 0;
 const playerStats = { power: 0, vitality: 0, spirit: 0 };
 let playerAttackPower = 35;
+const weaponCatalog = {
+  bronze: { name: 'ブロンズソード', rarity: '通常', attack: 1, magic: 1 },
+  storm: { name: 'ストームブレード', rarity: 'レア', attack: 1.28, magic: 1.05 },
+  arcane: { name: 'アーケインロッド', rarity: 'エピック', attack: 0.9, magic: 1.3 }
+};
+const armorCatalog = {
+  cloth: { name: '旅人の服', rarity: '通常', defense: 0 },
+  guardian: { name: '守護者の鎧', rarity: 'レア', defense: 5 },
+  mystic: { name: '神秘のローブ', rarity: 'エピック', defense: 2, mana: 1.2 }
+};
+let equippedWeapon = 'bronze';
+let equippedArmor = 'cloth';
+function updateEquipment() {
+  const weapon=weaponCatalog[equippedWeapon], armor=armorCatalog[equippedArmor];
+  document.querySelector('#gear-bonus').textContent=`攻撃 ×${weapon.attack.toFixed(2)} / 魔法 ×${weapon.magic.toFixed(2)} / 防御 +${armor.defense}`;
+  document.querySelector('#weapon-select').value=equippedWeapon;
+  document.querySelector('#armor-select').value=equippedArmor;
+}
 let playerMaxHp = 100;
 let playerMaxMp = 100;
 function xpNeeded() { return playerLevel * 100; }
@@ -366,7 +384,7 @@ function updatePlayerHealth() {
 }
 function damagePlayer(amount) {
   if (respawnTimer > 0 || dodgeTime > 0) return;
-  playerHp = Math.max(0, playerHp - Math.max(1, amount - playerStats.vitality * 1.5));
+  playerHp = Math.max(0, playerHp - Math.max(1, amount - playerStats.vitality * 1.5 - armorCatalog[equippedArmor].defense));
   damageFlash = 0.22;
   updatePlayerHealth();
   if (playerHp <= 0) {
@@ -385,7 +403,7 @@ function hitEnemies() {
     if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
     toEnemy.normalize();
     if (facing.dot(toEnemy) < 0.15) continue;
-    enemy.userData.hp = Math.max(0, enemy.userData.hp - playerAttackPower);
+    enemy.userData.hp = Math.max(0, enemy.userData.hp - playerAttackPower * weaponCatalog[equippedWeapon].attack);
     enemy.userData.hitFlash = 0.18;
     enemy.userData.barFill.scale.x = Math.max(0.001, enemy.userData.hp / enemy.userData.maxHp);
     enemy.userData.barFill.position.x = -0.43 * (1 - enemy.userData.hp / enemy.userData.maxHp);
@@ -498,6 +516,8 @@ document.querySelector('#spell-lightning').addEventListener('click',()=>castSpel
 document.querySelector('#stat-power').addEventListener('click',()=>spendStat('power'));
 document.querySelector('#stat-vitality').addEventListener('click',()=>spendStat('vitality'));
 document.querySelector('#stat-spirit').addEventListener('click',()=>spendStat('spirit'));
+document.querySelector('#weapon-select').addEventListener('change',e=>{equippedWeapon=e.target.value;updateEquipment();document.querySelector('#combat-message').textContent=weaponCatalog[equippedWeapon].name+'を装備！';});
+document.querySelector('#armor-select').addEventListener('change',e=>{equippedArmor=e.target.value;updateEquipment();document.querySelector('#combat-message').textContent=armorCatalog[equippedArmor].name+'を装備！';});
 document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
@@ -698,6 +718,7 @@ function animate() {
 updatePlayerHealth();
 updateMana();
 updateProgression();
+updateEquipment();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
