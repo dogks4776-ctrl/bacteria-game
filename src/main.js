@@ -538,9 +538,13 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
     data.alive=false; enemy.visible=false; defeatCount++;
     if(data.isBoss) {
       gainExperience(300);
+      inventory.arcane=(inventory.arcane||0)+1;
+      inventory.potion=(inventory.potion||0)+3;
+      updateLootUI('ダンジョンクリア報酬を獲得！');
       document.querySelector('#boss-hud').classList.remove('visible');
-      document.querySelector('#combat-message').textContent='ボス撃破！古代結晶の守護者を倒した！ EXP +300';
+      document.querySelector('#combat-message').textContent='ボス撃破！古代結晶の守護者を倒した！';
       addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,2,0)),'#75fff0',2.8);
+      setTimeout(()=>document.querySelector('#dungeon-clear-modal').classList.add('visible'),850);
     } else {
       rollEnemyDrop(enemy.position);
       updateQuestProgress('kill',1);
@@ -630,6 +634,21 @@ for (let index = 0; index < enemyPositions.length; index++) {
 createCaveEnemy(27.2,-2,1);
 createCaveEnemy(34,-4.5,2);
 const caveBoss=createCaveBoss();
+
+const dungeonClearModal=document.createElement('section');
+dungeonClearModal.className='dungeon-clear-modal';
+dungeonClearModal.id='dungeon-clear-modal';
+dungeonClearModal.innerHTML=`<div class="clear-card"><p class="clear-eyebrow">DUNGEON COMPLETE</p><div class="clear-emblem">✦</div><h2>ダンジョンクリア！</h2><p class="clear-boss-name">古代結晶の守護者を撃破</p><div class="clear-rewards"><b>クリア報酬</b><div>✧ アーケインロッド ×1</div><div>✧ ヒールポーション ×3</div><div>✧ EXP +300</div></div><button id="clear-return">村へ戻る</button></div>`;
+document.body.append(dungeonClearModal);
+document.querySelector('#clear-return').addEventListener('click',()=>{
+  dungeonClearModal.classList.remove('visible');
+  currentRegion='village'; player.position.set(0,0,-21.5); velocity.set(0,0,0);
+  scene.background.set('#9ab7c4'); scene.fog.color.set('#9ab7c4');
+  document.querySelector('.scene-label span').textContent='VILLAGE 01';
+  document.querySelector('.scene-label b').textContent='はじまりの村';
+  document.querySelector('#combat-message').textContent='ダンジョン攻略おめでとう！報酬はインベントリで確認できるよ';
+});
+
 let defeatCount = 0;
 let playerHp = 100;
 let playerLevel = 1;
