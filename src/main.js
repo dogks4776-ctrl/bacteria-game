@@ -1121,6 +1121,8 @@ renderer.domElement.addEventListener('pointermove', e => {
 
 let jumpVelocity = 0;
 let grounded = true;
+let wasGrounded = true;
+let landingTime = 0;
 const velocity = new THREE.Vector3();
 let locomotionPhase = 0;
 let smoothedSpeed = 0;
@@ -1191,35 +1193,53 @@ function animate() {
     const progress = 1 - attackTime / 0.34;
     const swing = Math.sin(progress * Math.PI);
     if (!attackHitDone && progress >= 0.38) { hitEnemies(); attackHitDone = true; }
-    armPivots[1].rotation.x = -1.1 + swing * 1.9;
-    armPivots[1].rotation.z = -0.45 - swing * 0.35;
-    forearmPivots[1].rotation.x = -0.8 + swing * 1.1;
-    slashEffect.material.opacity = Math.max(0, Math.sin(progress * Math.PI) * 0.9);
+    const anticipation=1-THREE.MathUtils.smoothstep(progress,0,.28);
+    const followThrough=THREE.MathUtils.smoothstep(progress,.68,1);
+    armPivots[1].rotation.x=-1.1+swing*1.9+anticipation*.22-followThrough*.18;
+    armPivots[1].rotation.z=-.45-swing*.35;
+    forearmPivots[1].rotation.x=-.8+swing*1.1-followThrough*.2;
+    torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,-.22*swing,18,dt);
+    slashEffect.rotation.z=-.45-progress*.85;
+    slashEffect.material.opacity=Math.max(0,Math.sin(progress*Math.PI)*.9);
     slashEffect.scale.setScalar(0.75 + swing * 0.45);
     if (attackTime === 0) slashEffect.visible = false;
   }
   const moving = smoothedSpeed > 0.12 && grounded;
-  if (moving) locomotionPhase += dt * (5.5 + smoothedSpeed * 1.2);
+  if (moving) locomotionPhase += dt * (5.8 + smoothedSpeed * 1.35);
   const stride = moving ? Math.sin(locomotionPhase) : 0;
   const stride2 = moving ? Math.sin(locomotionPhase + Math.PI) : 0;
+  const runIntensity = THREE.MathUtils.clamp(smoothedSpeed / 4.2, 0, 1);
   legPivots.forEach((pivot, i) => {
-    pivot.rotation.x = stride * 0.62 * (i === 0 ? 1 : -1);
-    lowerLegPivots[i].rotation.x = Math.max(0, -stride * (i === 0 ? 1 : -1)) * 0.85;
+    const side=i===0?1:-1;
+    pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,stride*(.58+runIntensity*.12)*side,14,dt);
+    lowerLegPivots[i].rotation.x=THREE.MathUtils.damp(lowerLegPivots[i].rotation.x,Math.max(0,-stride*side)*(.62+runIntensity*.3),13,dt);
   });
-  armPivots.forEach((pivot, i) => {
-    if (i === 1 && attackTime > 0) return;
-    pivot.rotation.x = -stride * 0.48 * (i === 0 ? 1 : -1) - 0.12;
-    forearmPivots[i].rotation.x = -0.18 - Math.max(0, stride2) * 0.28;
+  armPivots.forEach((pivot,i)=>{
+    if(i===1&&attackTime>0)return;
+    pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,-stride*(.42+runIntensity*.18)*(i===0?1:-1)-.12,13,dt);
+    forearmPivots[i].rotation.x=THREE.MathUtils.damp(forearmPivots[i].rotation.x,-.16-Math.max(0,stride2)*.3,12,dt);
   });
-  torso.position.y = 1.25 + (moving ? Math.abs(Math.sin(locomotionPhase * 2)) * 0.035 : Math.sin(clock.elapsedTime * 1.8) * 0.012);
-  head.position.y = 2.05 + (moving ? Math.abs(Math.sin(locomotionPhase * 2)) * 0.025 : Math.sin(clock.elapsedTime * 1.8 + 0.4) * 0.012);
-  if (keys.has('Space') && grounded) { jumpVelocity = 6.5; grounded = false; }
-  jumpVelocity -= 18 * dt;
-  player.position.y += jumpVelocity * dt;
-  if (player.position.y <= 0) { player.position.y = 0; jumpVelocity = 0; grounded = true; }
-  const jumpPose = grounded ? 0 : THREE.MathUtils.clamp(jumpVelocity * 0.09, -0.55, 0.55);
-  legPivots.forEach((pivot, i) => { pivot.rotation.x += (jumpPose * (i === 0 ? -0.55 : -0.55) - pivot.rotation.x) * Math.min(1, dt * 9); });
-  armPivots.forEach((pivot, i) => { if (!(i === 1 && attackTime > 0)) pivot.rotation.z = (i === 0 ? -1 : 1) * (moving ? 0.04 : 0.015); });
+  torso.position.y=1.25+(moving?Math.abs(Math.sin(locomotionPhase*2))*(.025+runIntensity*.025):Math.sin(clock.elapsedTime*1.8)*.012);
+  torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-velocity.x*.018:0,7,dt);
+  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,moving?-.07*runIntensity:0,7,dt);
+  head.position.y=2.05+(moving?Math.abs(Math.sin(locomotionPhase*2))*.02:Math.sin(clock.elapsedTime*1.8+.4)*.012);
+  head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-torso.rotation.z*.45,8,dt);
+  if(keys.has('Space')&&grounded){jumpVelocity=6.5;grounded=false;}
+  jumpVelocity-=18*dt;
+  player.position.y+=jumpVelocity*dt;
+  if(player.position.y<=0){player.position.y=0;jumpVelocity=0;grounded=true;}
+  if(!wasGrounded&&grounded)landingTime=.18;
+  wasGrounded=grounded;
+  landingTime=Math.max(0,landingTime-dt);
+  const landingSquash=landingTime>0?Math.sin(landingTime/.18*Math.PI)*.09:0;
+  torso.scale.y=1-landingSquash; torso.scale.x=1+landingSquash*.45;
+  const jumpPose=grounded?0:THREE.MathUtils.clamp(jumpVelocity*.09,-.55,.55);
+  legPivots.forEach(pivot=>{if(!grounded)pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,jumpPose*-.55,10,dt);});
+  armPivots.forEach((pivot,i)=>{
+    if(i===1&&attackTime>0)return;
+    const targetZ=grounded?(i===0?-.04:.04):(i===0?-.12:.12);
+    pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,targetZ,10,dt);
+  });
   for (const enemy of enemies) {
     const data = enemy.userData;
     if (!data.alive) continue;
