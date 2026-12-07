@@ -246,3 +246,9 @@ button { font: inherit; }
 
 /* STEP 22: equipped gear appearance feedback */
 #gear-bonus { color:#b9d9e7; }
+
+
+/* STEP 23: expanded character creator */
+.creator-section-title { margin:13px 0 7px; color:#dce9f2; font-size:12px; font-weight:750; letter-spacing:.04em; }
+.creator-select { width:100%; min-height:39px; margin:0 0 3px; padding:8px 11px; border:1px solid rgba(184,213,230,.22); border-radius:9px; background:#172638; color:#f4f8fb; font:inherit; }
+.creator-panel .swatches { margin-bottom:5px; }
