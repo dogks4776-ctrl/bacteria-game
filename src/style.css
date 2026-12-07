@@ -257,3 +257,7 @@ button { font: inherit; }
 /* STEP 24: face shape and body frame controls */
 .creator-section-title { margin-top: 14px; }
 .creator-select:focus-visible { outline: 2px solid #8ce8d0; outline-offset: 2px; }
+
+
+/* STEP 26: modular character gear selectors */
+#cosmetic-helmet,#cosmetic-gloves,#cosmetic-boots { border-color:rgba(132,232,226,.28); }
