@@ -141,3 +141,11 @@ button { font: inherit; }
   .gear-panel select { padding: 4px 2px; font-size: 7px; }
   .gear-bonus { font-size: 7px; }
 }
+
+
+.loot-panel { display:grid; gap:5px; margin-top:7px; padding-top:6px; border-top:1px solid rgba(255,255,255,.12); }
+.loot-list { display:grid; gap:3px; max-height:92px; overflow:auto; }
+.loot-entry { display:flex; justify-content:space-between; align-items:center; gap:5px; color:#e6edf6; font-size:8px; }
+.loot-entry small { color:#b9a3e8; margin-left:3px; }
+.loot-entry b { color:#fff; font-variant-numeric:tabular-nums; }
+.loot-notice { color:#a8d8c9; font-size:8px; line-height:1.4; }
