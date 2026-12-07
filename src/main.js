@@ -511,7 +511,7 @@ function triggerDodge() {
 }
 function beginComboStrike(step) {
   comboStep = step;
-  attackTime = 0.36;
+  attackTime = 0.48;
   attackCooldown = 0.12;
   comboBuffer = 0.62;
   attackHitDone = false;
@@ -1120,16 +1120,32 @@ function damagePlayer(amount) {
 }
 function hitEnemies() {
   const facing = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+  let landed=0;
   for (const enemy of enemies) {
-    if (!enemy.userData.alive) continue;
+    const data=enemy.userData;
+    if (!data.alive) continue;
     const toEnemy = enemy.position.clone().sub(player.position);
-    const distance = toEnemy.length();
     toEnemy.y = 0;
-    if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
+    const distance=toEnemy.length();
+    if (distance > 3.05 || distance < .001) continue;
     toEnemy.normalize();
-    if (facing.dot(toEnemy) < 0.15) continue;
-    damageEnemy(enemy,playerAttackPower*weaponCatalog[equippedWeapon].attack*[1,1.15,1.35][comboStep-1] || playerAttackPower*weaponCatalog[equippedWeapon].attack,'#ffb0a0');
-    if(enemy.userData.alive) document.querySelector('#combat-message').textContent='命中！あと少しで倒せる！';
+    if (facing.dot(toEnemy) < .28) continue;
+    const multiplier=[1,1.28,1.72][comboStep-1]||1;
+    const damage=Math.round(playerAttackPower*weaponCatalog[equippedWeapon].attack*multiplier);
+    damageEnemy(enemy,damage,['#9beaff','#f5d58b','#d5a4ff'][comboStep-1]);
+    data.knockback.addScaledVector(facing,data.isBoss?2.1:4.6);
+    data.stunTime=Math.max(data.stunTime||0,data.isBoss?.12:.32);
+    data.hitReact=.28;
+    data.flashColor=['#9beaff','#f5d58b','#d5a4ff'][comboStep-1];
+    addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,1.15,0)),data.flashColor,comboStep===3?1.0:.62);
+    landed++;
+  }
+  if(landed){
+    cameraShake=Math.max(cameraShake,comboStep===3?.34:.2);
+    cameraPulse=Math.max(cameraPulse,comboStep===3?3.2:1.7);
+    document.querySelector('#combat-message').textContent=landed>1?`一閃！ ${landed}体に命中！`:`ヒット！ ${['横斬り','逆袈裟斬り','強撃'][comboStep-1]}！`;
+  } else {
+    document.querySelector('#combat-message').textContent='空振り！敵との距離と向きを合わせよう';
   }
 }
 
@@ -1522,19 +1538,24 @@ function animate() {
   }
   if (attackTime > 0 && dodgeTime<=0) {
     attackTime = Math.max(0, attackTime - dt);
-    const progress = 1 - attackTime / 0.36;
+    const progress = 1 - attackTime / 0.48;
     const swing = Math.sin(progress * Math.PI);
-    if (!attackHitDone && progress >= 0.38) { hitEnemies(); attackHitDone = true; }
-    const anticipation=1-THREE.MathUtils.smoothstep(progress,0,.25);
-    const followThrough=THREE.MathUtils.smoothstep(progress,.68,1);
-    const power=comboStep===3?2.3:comboStep===2?1.45:1.9;
-    armPivots[1].rotation.x=-1.1+swing*power+anticipation*.22-followThrough*.18;
-    armPivots[1].rotation.z=comboStep===1?-.45-swing*.35:comboStep===2?-.95+swing*.25:.3-swing*.65;
-    forearmPivots[1].rotation.x=-.8+swing*(comboStep===3?1.35:1.1)-followThrough*.2;
-    torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,(comboStep===2?.32:-.22)*swing,18,dt);
-    slashEffect.rotation.z=([-.8,-.05,.72][comboStep-1])-progress*.72;
-    slashEffect.material.opacity=Math.max(0,Math.sin(progress*Math.PI)*.95);
-    slashEffect.scale.setScalar(0.72 + swing * (comboStep===3?.62:.45));
+    const anticipation=1-THREE.MathUtils.smoothstep(progress,0,.30);
+    const followThrough=THREE.MathUtils.smoothstep(progress,.72,1);
+    const strikeMoment=comboStep===3?.43:.39;
+    if (!attackHitDone && progress >= strikeMoment) { hitEnemies(); attackHitDone = true; }
+    const power=comboStep===3?2.75:comboStep===2?2.05:2.35;
+    const windUp=comboStep===1?-.65:comboStep===2?-.95:-1.15;
+    armPivots[1].rotation.x=windUp+swing*power+anticipation*.28-followThrough*.35;
+    armPivots[1].rotation.z=comboStep===1?-.62-swing*.42:comboStep===2?-.98+swing*.35:.42-swing*.82;
+    forearmPivots[1].rotation.x=-.95+swing*(comboStep===3?1.65:1.35)-followThrough*.32;
+    torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,(comboStep===2?.48:comboStep===3?-.52:-.3)*swing,20,dt);
+    torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.12+anticipation*.22-followThrough*.12,18,dt);
+    const lunge=swing*(1-THREE.MathUtils.smoothstep(progress,.48,.92));
+    player.position.addScaledVector(new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y)),lunge*3.1*dt);
+    slashEffect.rotation.z=([-.95,-.08,.82][comboStep-1])-progress*.95;
+    slashEffect.material.opacity=Math.max(0,Math.sin(progress*Math.PI)*1.0);
+    slashEffect.scale.setScalar(0.82 + swing * (comboStep===3?.82:.58));
     if (attackTime === 0) {
       slashEffect.visible = false;
       if(comboQueued && comboStep<3) beginComboStrike(comboStep+1);
