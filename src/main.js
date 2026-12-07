@@ -1401,9 +1401,9 @@ function animate() {
     pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,-stride*(.42+runIntensity*.18)*(i===0?1:-1)-.12,13,dt);
     forearmPivots[i].rotation.x=THREE.MathUtils.damp(forearmPivots[i].rotation.x,-.16-Math.max(0,stride2)*.3,12,dt);
   });
-  torso.position.y=1.25+(moving?Math.abs(Math.sin(locomotionPhase*2))*(.025+runIntensity*.025):Math.sin(clock.elapsedTime*1.8)*.012);
-  torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-velocity.x*.018:0,7,dt);
-  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,moving?-.07*runIntensity:0,7,dt);
+  torso.position.y=1.25+(moving?Math.abs(Math.sin(locomotionPhase*2))*(.025+runIntensity*.025):Math.sin(clock.elapsedTime*1.8)*.012)-(dodgeTime>0?.08:0);
+  torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,dodgeTime>0?-dodgeDirection.x*.22:(moving?-velocity.x*.018:0),dodgeTime>0?18:7,dt);
+  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,dodgeTime>0?.42:(moving?-.07*runIntensity:0),dodgeTime>0?22:7,dt);
   head.position.y=2.05+(moving?Math.abs(Math.sin(locomotionPhase*2))*.02:Math.sin(clock.elapsedTime*1.8+.4)*.012);
   head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-torso.rotation.z*.45,8,dt);
   if(keys.has('Space')&&grounded){jumpVelocity=6.5;grounded=false;}
@@ -1414,7 +1414,8 @@ function animate() {
   wasGrounded=grounded;
   landingTime=Math.max(0,landingTime-dt);
   const landingSquash=landingTime>0?Math.sin(landingTime/.18*Math.PI)*.09:0;
-  torso.scale.y=1-landingSquash; torso.scale.x=1+landingSquash*.45;
+  const dodgeCrouch=dodgeTime>0?1:0;
+  torso.scale.y=1-landingSquash-dodgeCrouch*.12; torso.scale.x=1+landingSquash*.45+dodgeCrouch*.08; torso.scale.z=1+dodgeCrouch*.08;
   const jumpPose=grounded?0:THREE.MathUtils.clamp(jumpVelocity*.09,-.55,.55);
   legPivots.forEach(pivot=>{if(!grounded)pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,jumpPose*-.55,10,dt);});
   armPivots.forEach((pivot,i)=>{
