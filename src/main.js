@@ -22,8 +22,8 @@ app.innerHTML = `
           <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
-      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃</div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button></div></div>
+      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避</div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -166,6 +166,19 @@ slashEffect.visible = false;
 player.add(slashEffect);
 let attackTime = 0;
 let attackCooldown = 0;
+let dodgeTime = 0;
+let dodgeCooldown = 0;
+const dodgeDirection = new THREE.Vector3();
+function triggerDodge() {
+  if (dodgeCooldown > 0 || respawnTimer > 0) return;
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  dodgeDirection.set(0, 0, 0).addScaledVector(right, virtualX).addScaledVector(forward, -virtualY);
+  if (dodgeDirection.lengthSq() < 0.01) dodgeDirection.set(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+  dodgeDirection.normalize();
+  dodgeTime = 0.24;
+  dodgeCooldown = 0.9;
+}
 function triggerAttack() {
   if (attackCooldown > 0) return;
   attackTime = 0.34;
@@ -210,7 +223,7 @@ function updatePlayerHealth() {
   document.querySelector('#player-hp-fill').classList.toggle('low', playerHp <= 30);
 }
 function damagePlayer(amount) {
-  if (respawnTimer > 0) return;
+  if (respawnTimer > 0 || dodgeTime > 0) return;
   playerHp = Math.max(0, playerHp - amount);
   damageFlash = 0.22;
   updatePlayerHealth();
@@ -326,12 +339,14 @@ window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') toggleCamera();
   if (e.code === 'KeyJ' && !e.repeat) triggerAttack();
+  if ((e.code === 'KeyK' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerDodge();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
 document.querySelector('#mobile-attack').addEventListener('pointerdown', triggerAttack);
+document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
 let joystickPointer = null;
@@ -409,6 +424,12 @@ function animate() {
   velocity.z = THREE.MathUtils.damp(velocity.z, move.z * targetSpeed, 12, dt);
   player.position.x += velocity.x * dt;
   player.position.z += velocity.z * dt;
+  dodgeCooldown = Math.max(0, dodgeCooldown - dt);
+  if (dodgeTime > 0) {
+    dodgeTime = Math.max(0, dodgeTime - dt);
+    player.position.addScaledVector(dodgeDirection, 10.5 * (dodgeTime / 0.24) * dt);
+    player.rotation.y = Math.atan2(dodgeDirection.x, dodgeDirection.z);
+  }
   if (hasInput) {
     const targetRotation = Math.atan2(move.x, move.z);
     const angleDelta = Math.atan2(Math.sin(targetRotation - player.rotation.y), Math.cos(targetRotation - player.rotation.y));
@@ -467,8 +488,10 @@ function animate() {
     }
     if (data.windup > 0) {
       data.windup = Math.max(0, data.windup - dt);
-      data.body.position.z = -0.18 * (1 - data.windup / 0.28);
-      if (data.windup === 0 && distance < 1.9) damagePlayer(12);
+      const telegraph = 1 - data.windup / 0.28;
+      data.body.position.z = -0.18 * telegraph;
+      data.body.scale.set(1 + telegraph * 0.08, 1 - telegraph * 0.06, 1 + telegraph * 0.08);
+      if (data.windup === 0) { data.body.scale.set(1, 1, 1); if (distance < 1.9) damagePlayer(12); }
     } else {
       data.body.position.z = THREE.MathUtils.damp(data.body.position.z, 0, 12, dt);
     }
