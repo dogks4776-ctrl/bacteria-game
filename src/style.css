@@ -111,3 +111,20 @@ button { font: inherit; }
   .spell-bar { bottom: 88px; gap: 5px; width: calc(100% - 24px); justify-content: center; }
   .spell-bar button { min-width: 0; flex: 1; padding: 9px 4px; font-size: 10px; }
 }
+
+
+.progress-panel { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.13); }
+.progress-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: rgba(240,247,250,.8); font-size: 8px; }
+.progress-top b { color: #ffe3a0; font-size: 10px; letter-spacing: .08em; }
+.xp-track { height: 5px; margin-top: 5px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.15); }
+.xp-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#e5b65e,#fff0a8); transition: width .2s ease; }
+.stat-points { margin-top: 7px; color: #ffe3a0; font-size: 8px; font-weight: 700; }
+.stat-upgrades { display: flex; gap: 4px; margin-top: 5px; }
+.stat-upgrades button { flex: 1; min-width: 0; padding: 5px 2px; border: 1px solid rgba(255,224,160,.28); border-radius: 4px; color: #f8e9c5; background: rgba(82,65,35,.48); font: inherit; font-size: 8px; cursor: pointer; }
+.stat-upgrades button:disabled { opacity: .35; cursor: default; }
+.stat-summary { margin-top: 5px; color: rgba(240,247,250,.58); font-size: 8px; }
+@media (max-width: 700px) {
+  .combat-hud { max-width: 174px; }
+  .progress-panel { margin-top: 6px; padding-top: 5px; }
+  .stat-upgrades button { font-size: 7px; padding: 5px 1px; }
+}
