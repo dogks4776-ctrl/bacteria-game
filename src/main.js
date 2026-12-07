@@ -25,8 +25,8 @@ app.innerHTML = `
           <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
-      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button><button id="mobile-talk">会話</button></div></div>
+      <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替 <span class="key">J</span> 攻撃 <span class="key">K / SHIFT</span> 回避 <span class="key">Q</span> ロックオン <span class="key">1 / 2 / 3</span> 魔法</div><div class="spell-bar"><button id="spell-fire">1 炎弾</button><button id="spell-ice">2 氷槍</button><button id="spell-lightning">3 雷撃</button></div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-lock">ロック</button><button id="mobile-jump">跳ぶ</button><button id="mobile-attack">攻撃</button><button id="mobile-dodge">回避</button><button id="mobile-talk">会話</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -555,7 +555,7 @@ function castSpell(type) {
   spellFlash=Math.max(spellFlash,type==='fire'?.22:type==='lightning'?.18:.14);spellFlashColor=spec.color;
   castingAura.material.color.set(spec.color); castingRings.forEach(r=>r.material.color.set(spec.color));
   castingEffect.position.set(.68,1.08,.38); castingEffect.scale.setScalar(.65);
-  const target=enemies.filter(e=>e.userData.alive).sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
+  const target=lockedTarget?.userData.alive?lockedTarget:enemies.filter(e=>e.userData.alive && (currentRegion==='dungeon'?e.position.x>20:e.position.x<20)).sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
   const origin=player.localToWorld(new THREE.Vector3(.68,1.08,.38));
   const direction=target?target.position.clone().add(new THREE.Vector3(0,1,0)).sub(origin).normalize():new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
   const group=new THREE.Group(); group.position.copy(origin).addScaledVector(direction,.8);
@@ -922,6 +922,9 @@ function attachEnemyAnimationRig(enemy,body,head){
   enemy.userData.animRig={arms,legs,lowerLegs,body,head,lastPosition:enemy.position.clone(),phase:Math.random()*Math.PI*2};
 }
 const enemies = [];
+let lockedTarget=null;
+const targetMarker=new THREE.Mesh(new THREE.TorusGeometry(.82,.045,8,40),new THREE.MeshBasicMaterial({color:'#7df7e5',transparent:true,opacity:.9,depthWrite:false}));
+targetMarker.rotation.x=-Math.PI/2; targetMarker.position.y=.1; targetMarker.visible=false; scene.add(targetMarker);
 const enemyBodyMaterial = new THREE.MeshStandardMaterial({ color: '#526273', roughness: 0.68 });
 const enemyEyeMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b75', emissive: '#b51e38', emissiveIntensity: 1.6 });
 const enemyPositions = [[-3.2, -3.8], [3.3, -5.2], [0.5, -9]];
@@ -1236,6 +1239,7 @@ const keys = new Set();
 window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') toggleCamera();
+  if (e.code === 'KeyQ' && !e.repeat) toggleTargetLock();
   if (e.code === 'KeyE' && !e.repeat) interactWithNpc();
   if (e.code === 'KeyJ' && !e.repeat) triggerAttack();
   if (!e.repeat && e.code === 'Digit1') castSpell('fire');
@@ -1246,6 +1250,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
 document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
+document.querySelector('#mobile-lock').addEventListener('click', toggleTargetLock);
 document.querySelector('#mobile-talk').addEventListener('click',interactWithNpc);
 document.querySelector('#dialogue-close').addEventListener('click',closeNpcDialogue);
 document.querySelector('#dialogue-modal').addEventListener('click',e=>{if(e.target.id==='dialogue-modal')closeNpcDialogue();});
@@ -1291,6 +1296,21 @@ joystick.addEventListener('pointercancel', releaseJoystick);
 function toggleCamera() {
   cameraMode = cameraMode === 'TPS' ? 'FPS' : 'TPS';
   document.querySelector('#camera-button').textContent = `視点：${cameraMode}`;
+}
+function toggleTargetLock() {
+  if(lockedTarget) {
+    lockedTarget=null; targetMarker.visible=false;
+    document.querySelector('#mobile-lock').textContent='ロック';
+    document.querySelector('#combat-message').textContent='ターゲットロックを解除した';
+    return;
+  }
+  const candidates=enemies.filter(enemy=>enemy.userData.alive && (currentRegion==='dungeon'?enemy.position.x>20:enemy.position.x<20));
+  candidates.sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position));
+  const candidate=candidates.find(enemy=>enemy.position.distanceTo(player.position)<18);
+  if(!candidate) { document.querySelector('#combat-message').textContent='近くにロックできる敵がいない'; return; }
+  lockedTarget=candidate; targetMarker.visible=true;
+  document.querySelector('#mobile-lock').textContent='解除';
+  document.querySelector('#combat-message').textContent=(candidate.userData.isBoss?'ボス':'敵')+'をロックオン！';
 }
 
 let pointerDown = false;
@@ -1609,6 +1629,23 @@ function animate() {
       document.querySelector('#combat-message').textContent = '復帰したよ！敵の攻撃に気をつけよう';
     }
   }
+  if(lockedTarget){
+    if(!lockedTarget.userData.alive || lockedTarget.position.distanceTo(player.position)>22 || (currentRegion==='dungeon')!==(lockedTarget.position.x>20)){
+      lockedTarget=null; targetMarker.visible=false; document.querySelector('#mobile-lock').textContent='ロック';
+    } else {
+      const aim=lockedTarget.position.clone().sub(player.position); aim.y=0;
+      if(aim.lengthSq()>.001){
+        const desiredYaw=Math.atan2(-aim.x,-aim.z);
+        const delta=Math.atan2(Math.sin(desiredYaw-yaw),Math.cos(desiredYaw-yaw));
+        yaw+=delta*(1-Math.exp(-5.5*dt));
+        player.rotation.y=THREE.MathUtils.damp(player.rotation.y,Math.atan2(aim.x,aim.z),10,dt);
+      }
+      targetMarker.position.set(lockedTarget.position.x,.12,lockedTarget.position.z);
+      targetMarker.rotation.z+=dt*1.2;
+      targetMarker.material.opacity=.62+Math.sin(clock.elapsedTime*7)*.22;
+      targetMarker.scale.setScalar(lockedTarget.userData.isBoss?1.8:1+Math.sin(clock.elapsedTime*5)*.08);
+    }
+  }
   cameraShake=Math.max(0,cameraShake-dt*1.9);
   cameraPulse=Math.max(0,cameraPulse-dt*18);
   spellFlash=Math.max(0,spellFlash-dt*2.8);
@@ -1624,7 +1661,7 @@ function animate() {
     camera.position.y+=(Math.cos(clock.elapsedTime*59)+Math.sin(clock.elapsedTime*37)*.35)*shake*.035;
   }
   camera.fov=THREE.MathUtils.damp(camera.fov,55+cameraPulse,12,dt);camera.updateProjectionMatrix();
-  camera.lookAt(target.clone().add(new THREE.Vector3(-Math.sin(yaw) * 3, pitch * 2, -Math.cos(yaw) * 3)));
+  camera.lookAt(lockedTarget?lockedTarget.position.clone().add(new THREE.Vector3(0,1.15,0)):target.clone().add(new THREE.Vector3(-Math.sin(yaw) * 3, pitch * 2, -Math.cos(yaw) * 3)));
   rune.rotation.z += dt * 0.25;
   renderer.render(scene, camera);
 }
