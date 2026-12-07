@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div></div></div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -222,25 +222,51 @@ function castSpell(type) {
 }
 
 const lootItems = {
-  bronze: { type:'weapon', name:'ブロンズソード', rarity:'通常', color:'#c7a77b' },
-  storm: { type:'weapon', name:'ストームブレード', rarity:'レア', color:'#75c9ff' },
-  arcane: { type:'weapon', name:'アーケインロッド', rarity:'エピック', color:'#c59aff' },
-  cloth: { type:'armor', name:'旅人の服', rarity:'通常', color:'#b8c4a4' },
-  guardian: { type:'armor', name:'守護者の鎧', rarity:'レア', color:'#75c9ff' },
-  mystic: { type:'armor', name:'神秘のローブ', rarity:'エピック', color:'#c59aff' }
+  bronze: { type:'weapon', name:'ブロンズソード', rarity:'通常', color:'#c7a77b', detail:'扱いやすい基本の剣' },
+  storm: { type:'weapon', name:'ストームブレード', rarity:'レア', color:'#75c9ff', detail:'物理攻撃が強化される' },
+  arcane: { type:'weapon', name:'アーケインロッド', rarity:'エピック', color:'#c59aff', detail:'魔法の威力が大きく上がる' },
+  cloth: { type:'armor', name:'旅人の服', rarity:'通常', color:'#b8c4a4', detail:'軽く動きやすい服' },
+  guardian: { type:'armor', name:'守護者の鎧', rarity:'レア', color:'#75c9ff', detail:'受けるダメージを軽減する' },
+  mystic: { type:'armor', name:'神秘のローブ', rarity:'エピック', color:'#c59aff', detail:'魔力を高めるローブ' },
+  potion: { type:'consumable', name:'ヒールポーション', rarity:'通常', color:'#ff718c', detail:'HPを45回復する' }
 };
-const inventory = {};
+const inventory = { bronze:1, cloth:1 };
 const worldDrops = [];
+function equipItem(id) {
+  if(!inventory[id]) return;
+  const item=lootItems[id];
+  if(item.type==='weapon') equippedWeapon=id;
+  else if(item.type==='armor') equippedArmor=id;
+  else return;
+  updateEquipment(); updateLootUI(item.name+'を装備した！');
+  document.querySelector('#weapon-select').value=equippedWeapon;
+  document.querySelector('#armor-select').value=equippedArmor;
+}
+function useItem(id) {
+  if(!inventory[id] || lootItems[id].type!=='consumable') return;
+  if(playerHp>=playerMaxHp){updateLootUI('HPはすでに最大だよ');return;}
+  inventory[id]--;
+  playerHp=Math.min(playerMaxHp,playerHp+45);
+  updatePlayerHealth(); updateLootUI('ヒールポーションを使ってHPを回復！');
+}
 function updateLootUI(message='') {
   const list=document.querySelector('#loot-list');
   const entries=Object.entries(inventory).filter(([,count])=>count>0);
-  list.innerHTML=entries.length?entries.map(([id,count])=>{const item=lootItems[id];return `<div class="loot-entry"><span>${item.name} <small>${item.rarity}</small></span><b>×${count}</b></div>`;}).join(''):'まだアイテムを持っていない';
+  list.innerHTML=entries.length?entries.map(([id,count])=>{const item=lootItems[id];const equipped=(id===equippedWeapon||id===equippedArmor);return `<div class="loot-entry"><span>${item.name} <small>${item.rarity}</small></span><b>×${count}${equipped?' 装備中':''}</b></div>`;}).join(''):'まだアイテムを持っていない';
   if(message) document.querySelector('#loot-notice').textContent=message;
+  const weaponSelect=document.querySelector('#weapon-select'), armorSelect=document.querySelector('#armor-select');
+  weaponSelect.innerHTML=Object.entries(lootItems).filter(([id,item])=>item.type==='weapon'&&inventory[id]>0).map(([id,item])=>`<option value="${id}">${item.name} · ${item.rarity}</option>`).join('');
+  armorSelect.innerHTML=Object.entries(lootItems).filter(([id,item])=>item.type==='armor'&&inventory[id]>0).map(([id,item])=>`<option value="${id}">${item.name} · ${item.rarity}</option>`).join('');
+  weaponSelect.value=equippedWeapon; armorSelect.value=equippedArmor;
+  const modalList=document.querySelector('#inventory-items');
+  modalList.innerHTML=entries.length?entries.map(([id,count])=>{const item=lootItems[id];const equipped=(id===equippedWeapon||id===equippedArmor);const action=item.type==='consumable'?'<button data-use="'+id+'">使う</button>':`<button data-equip="${id}" ${equipped?'disabled':''}> ${equipped?'装備中':'装備する'} </button>`;return `<article class="inventory-card"><span class="rarity-dot" style="background:${item.color}"></span><div class="inventory-info"><b>${item.name}</b><small>${item.rarity} · 所持数 ${count}</small><p>${item.detail}</p></div>${action}</article>`;}).join(''):'<p class="inventory-empty">アイテムがありません。敵を倒して集めよう！</p>';
+  modalList.querySelectorAll('[data-equip]').forEach(button=>button.addEventListener('click',()=>equipItem(button.dataset.equip)));
+  modalList.querySelectorAll('[data-use]').forEach(button=>button.addEventListener('click',()=>useItem(button.dataset.use)));
 }
 function rollEnemyDrop(position) {
   if(Math.random()>0.68) return;
   const roll=Math.random();
-  const pool=roll<0.06?['arcane','mystic']:roll<0.25?['storm','guardian']:['bronze','cloth'];
+  const pool=roll<0.06?['arcane','mystic']:roll<0.25?['storm','guardian']:roll<0.48?['potion','potion']:['bronze','cloth'];
   const id=pool[Math.floor(Math.random()*pool.length)];
   const item=lootItems[id];
   const mesh=new THREE.Group();
@@ -563,6 +589,10 @@ document.querySelector('#stat-vitality').addEventListener('click',()=>spendStat(
 document.querySelector('#stat-spirit').addEventListener('click',()=>spendStat('spirit'));
 document.querySelector('#weapon-select').addEventListener('change',e=>{equippedWeapon=e.target.value;updateEquipment();document.querySelector('#combat-message').textContent=weaponCatalog[equippedWeapon].name+'を装備！';});
 document.querySelector('#armor-select').addEventListener('change',e=>{equippedArmor=e.target.value;updateEquipment();document.querySelector('#combat-message').textContent=armorCatalog[equippedArmor].name+'を装備！';});
+document.querySelector('#inventory-open').addEventListener('click',()=>{updateLootUI();document.querySelector('#inventory-modal').classList.add('visible');});
+document.querySelector('#inventory-close').addEventListener('click',()=>document.querySelector('#inventory-modal').classList.remove('visible'));
+document.querySelector('#inventory-modal').addEventListener('click',e=>{if(e.target.id==='inventory-modal')e.currentTarget.classList.remove('visible');});
+
 document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
 const stickKnob = document.querySelector('#stick-knob');
