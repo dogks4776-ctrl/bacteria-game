@@ -457,6 +457,9 @@ slashEffect.visible = false;
 player.add(slashEffect);
 let attackTime = 0;
 let attackCooldown = 0;
+let comboStep = 0;
+let comboBuffer = 0;
+let comboQueued = false;
 let dodgeTime = 0;
 let dodgeCooldown = 0;
 const dodgeDirection = new THREE.Vector3();
@@ -505,13 +508,26 @@ function triggerDodge() {
   cameraShake=Math.max(cameraShake,.18);
   cameraPulse=Math.max(cameraPulse,1.5);
 }
-function triggerAttack() {
-  if (attackCooldown > 0) return;
-  attackTime = 0.34;
-  attackCooldown = 0.58;
+function beginComboStrike(step) {
+  comboStep = step;
+  attackTime = 0.36;
+  attackCooldown = 0.12;
+  comboBuffer = 0.62;
   attackHitDone = false;
+  comboQueued = false;
   slashEffect.visible = true;
-  slashEffect.material.opacity = 0.9;
+  slashEffect.material.opacity = 0.95;
+  slashEffect.material.color.set(['#9beaff','#f5d58b','#d5a4ff'][step-1]);
+}
+function triggerAttack() {
+  if (respawnTimer > 0 || dodgeTime > 0) return;
+  if (attackTime > 0) {
+    if (comboBuffer > 0 && comboStep < 3) comboQueued = true;
+    return;
+  }
+  if (attackCooldown > 0) return;
+  const nextStep = comboBuffer > 0 ? Math.min(3,comboStep+1) : 1;
+  beginComboStrike(nextStep);
 }
 
 
@@ -1058,7 +1074,7 @@ function hitEnemies() {
     if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
     toEnemy.normalize();
     if (facing.dot(toEnemy) < 0.15) continue;
-    damageEnemy(enemy,playerAttackPower*weaponCatalog[equippedWeapon].attack,'#ffb0a0');
+    damageEnemy(enemy,playerAttackPower*weaponCatalog[equippedWeapon].attack*[1,1.15,1.35][comboStep-1] || playerAttackPower*weaponCatalog[equippedWeapon].attack,'#ffb0a0');
     if(enemy.userData.alive) document.querySelector('#combat-message').textContent='命中！あと少しで倒せる！';
   }
 }
@@ -1378,6 +1394,8 @@ function animate() {
     player.rotation.y += angleDelta * (1 - Math.exp(-14 * dt));
   }
   attackCooldown = Math.max(0, attackCooldown - dt);
+  comboBuffer = Math.max(0,comboBuffer-dt);
+  if(comboBuffer===0 && attackTime===0){comboStep=0;comboQueued=false;}
   if(castVisualTime>0){
     castVisualTime=Math.max(0,castVisualTime-dt);
     const progress=1-castVisualTime/.34;
@@ -1393,19 +1411,23 @@ function animate() {
   }
   if (attackTime > 0 && dodgeTime<=0) {
     attackTime = Math.max(0, attackTime - dt);
-    const progress = 1 - attackTime / 0.34;
+    const progress = 1 - attackTime / 0.36;
     const swing = Math.sin(progress * Math.PI);
     if (!attackHitDone && progress >= 0.38) { hitEnemies(); attackHitDone = true; }
-    const anticipation=1-THREE.MathUtils.smoothstep(progress,0,.28);
+    const anticipation=1-THREE.MathUtils.smoothstep(progress,0,.25);
     const followThrough=THREE.MathUtils.smoothstep(progress,.68,1);
-    armPivots[1].rotation.x=-1.1+swing*1.9+anticipation*.22-followThrough*.18;
-    armPivots[1].rotation.z=-.45-swing*.35;
-    forearmPivots[1].rotation.x=-.8+swing*1.1-followThrough*.2;
-    torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,-.22*swing,18,dt);
-    slashEffect.rotation.z=-.45-progress*.85;
-    slashEffect.material.opacity=Math.max(0,Math.sin(progress*Math.PI)*.9);
-    slashEffect.scale.setScalar(0.75 + swing * 0.45);
-    if (attackTime === 0) slashEffect.visible = false;
+    const power=comboStep===3?2.3:comboStep===2?1.45:1.9;
+    armPivots[1].rotation.x=-1.1+swing*power+anticipation*.22-followThrough*.18;
+    armPivots[1].rotation.z=comboStep===1?-.45-swing*.35:comboStep===2?-.95+swing*.25:.3-swing*.65;
+    forearmPivots[1].rotation.x=-.8+swing*(comboStep===3?1.35:1.1)-followThrough*.2;
+    torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,(comboStep===2?.32:-.22)*swing,18,dt);
+    slashEffect.rotation.z=([-.8,-.05,.72][comboStep-1])-progress*.72;
+    slashEffect.material.opacity=Math.max(0,Math.sin(progress*Math.PI)*.95);
+    slashEffect.scale.setScalar(0.72 + swing * (comboStep===3?.62:.45));
+    if (attackTime === 0) {
+      slashEffect.visible = false;
+      if(comboQueued && comboStep<3) beginComboStrike(comboStep+1);
+    }
   }
   const moving = smoothedSpeed > 0.12 && grounded;
   if (moving) locomotionPhase += dt * (5.8 + smoothedSpeed * 1.35);
