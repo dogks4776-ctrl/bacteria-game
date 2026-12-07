@@ -190,8 +190,7 @@ function createCaveEnemy(x,z,index) {
   enemy.userData={hp:125,maxHp:125,alive:true,body,head,barFill,hitFlash:0,phase:index*1.3,attackCooldown:1+index*.4,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b0fff0'};
   scene.add(enemy); enemies.push(enemy);
 }
-createCaveEnemy(27.2,-2,1);
-createCaveEnemy(34,-4.5,2);
+
 
 
 const questGuide=createTownNpc(-1.9,-1.9,'案内人','#557b9e');
@@ -574,6 +573,8 @@ for (let index = 0; index < enemyPositions.length; index++) {
   scene.add(enemy);
   enemies.push(enemy);
 }
+createCaveEnemy(27.2,-2,1);
+createCaveEnemy(34,-4.5,2);
 let defeatCount = 0;
 let playerHp = 100;
 let playerLevel = 1;
