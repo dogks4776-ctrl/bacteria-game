@@ -228,6 +228,7 @@ function hitEnemies() {
 }
 
 player.position.set(0, 0, 1.8);
+player.rotation.y = Math.PI;
 scene.add(player);
 
 const creator = document.createElement('section');
