@@ -460,6 +460,23 @@ let attackCooldown = 0;
 let dodgeTime = 0;
 let dodgeCooldown = 0;
 const dodgeDirection = new THREE.Vector3();
+let dodgeTrailClock=0;
+let dodgeAfterimages=[];
+const dodgeGroundRing=new THREE.Mesh(new THREE.TorusGeometry(.72,.035,7,36),new THREE.MeshBasicMaterial({color:'#9ce9d7',transparent:true,opacity:0,depthWrite:false}));
+dodgeGroundRing.rotation.x=-Math.PI/2;
+dodgeGroundRing.position.y=.055;
+player.add(dodgeGroundRing);
+function spawnDodgeAfterimage(){
+  const ghost=new THREE.Group();
+  const mat=new THREE.MeshBasicMaterial({color:'#9ce9d7',transparent:true,opacity:.28,depthWrite:false});
+  const ghostBody=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.78,5,10),mat);
+  ghostBody.position.y=1.25; ghost.add(ghostBody);
+  const ghostHead=new THREE.Mesh(new THREE.SphereGeometry(.31,14,10),mat);
+  ghostHead.position.y=2.05; ghost.add(ghostHead);
+  ghost.position.copy(player.position); ghost.rotation.copy(player.rotation); scene.add(ghost);
+  dodgeAfterimages.push({group:ghost,life:.22,maxLife:.22});
+}
+
 function triggerDodge() {
   if (dodgeCooldown > 0 || respawnTimer > 0) return;
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -469,6 +486,9 @@ function triggerDodge() {
   dodgeDirection.normalize();
   dodgeTime = 0.24;
   dodgeCooldown = 0.9;
+  dodgeTrailClock=0;
+  cameraShake=Math.max(cameraShake,.18);
+  cameraPulse=Math.max(cameraPulse,1.5);
 }
 function triggerAttack() {
   if (attackCooldown > 0) return;
@@ -1317,10 +1337,20 @@ function animate() {
   dodgeCooldown = Math.max(0, dodgeCooldown - dt);
   if (dodgeTime > 0) {
     dodgeTime = Math.max(0, dodgeTime - dt);
+    dodgeTrailClock-=dt;
+    if(dodgeTrailClock<=0){spawnDodgeAfterimage();dodgeTrailClock=.055;}
+    const dodgeProgress=1-dodgeTime/.24;
+    dodgeGroundRing.material.opacity=Math.sin(dodgeProgress*Math.PI)*.82;
+    dodgeGroundRing.scale.setScalar(1+dodgeProgress*.65);
+    torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,.42,22,dt);
+    torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-dodgeDirection.x*.22,18,dt);
+    torso.scale.set(1.08,.88,1.08);
     player.position.addScaledVector(dodgeDirection, 10.5 * (dodgeTime / 0.24) * dt);
     player.rotation.y = Math.atan2(dodgeDirection.x, dodgeDirection.z);
   }
-  if (hasInput) {
+  if (dodgeTime<=0) { dodgeGroundRing.material.opacity=THREE.MathUtils.damp(dodgeGroundRing.material.opacity,0,16,dt); torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1,14,dt); torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1,14,dt); torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1,14,dt); }
+  for(let i=dodgeAfterimages.length-1;i>=0;i--){const ghost=dodgeAfterimages[i];ghost.life-=dt;const t=Math.max(0,ghost.life/ghost.maxLife);ghost.group.children.forEach(mesh=>{mesh.material.opacity=.28*t;});ghost.group.position.y=player.position.y;ghost.group.scale.setScalar(1+(1-t)*.08);if(ghost.life<=0){scene.remove(ghost.group);ghost.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});dodgeAfterimages.splice(i,1);}}
+  if (hasInput && dodgeTime<=0) {
     const targetRotation = Math.atan2(move.x, move.z);
     const angleDelta = Math.atan2(Math.sin(targetRotation - player.rotation.y), Math.cos(targetRotation - player.rotation.y));
     player.rotation.y += angleDelta * (1 - Math.exp(-14 * dt));
@@ -1339,7 +1369,7 @@ function animate() {
     torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.08,12,dt);
     if(castVisualTime===0)castingEffect.visible=false;
   }
-  if (attackTime > 0) {
+  if (attackTime > 0 && dodgeTime<=0) {
     attackTime = Math.max(0, attackTime - dt);
     const progress = 1 - attackTime / 0.34;
     const swing = Math.sin(progress * Math.PI);
@@ -1366,7 +1396,8 @@ function animate() {
     lowerLegPivots[i].rotation.x=THREE.MathUtils.damp(lowerLegPivots[i].rotation.x,Math.max(0,-stride*side)*(.62+runIntensity*.3),13,dt);
   });
   armPivots.forEach((pivot,i)=>{
-    if(i===1&&(attackTime>0||castVisualTime>0))return;
+    if(i===1&&(attackTime>0||castVisualTime>0||dodgeTime>0))return;
+    if(dodgeTime>0){pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,i===0?-.9:.65,18,dt);pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,i===0?-.35:.35,18,dt);forearmPivots[i].rotation.x=THREE.MathUtils.damp(forearmPivots[i].rotation.x,-.35,18,dt);return;}
     pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,-stride*(.42+runIntensity*.18)*(i===0?1:-1)-.12,13,dt);
     forearmPivots[i].rotation.x=THREE.MathUtils.damp(forearmPivots[i].rotation.x,-.16-Math.max(0,stride2)*.3,12,dt);
   });
