@@ -281,7 +281,4 @@ function animate() {
 }
 animate();
 
-document.querySelector('#start-button').addEventListener('click', () => {
-  document.querySelector('.hero-copy').classList.add('dismissed');
-  document.querySelector('.scene-label').classList.add('active');
-});
+document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
