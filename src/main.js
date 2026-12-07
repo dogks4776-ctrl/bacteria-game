@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div></div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -170,8 +170,61 @@ function triggerAttack() {
   if (attackCooldown > 0) return;
   attackTime = 0.34;
   attackCooldown = 0.58;
+  attackHitDone = false;
   slashEffect.visible = true;
   slashEffect.material.opacity = 0.9;
+}
+
+
+const enemies = [];
+const enemyBodyMaterial = new THREE.MeshStandardMaterial({ color: '#526273', roughness: 0.68 });
+const enemyEyeMaterial = new THREE.MeshStandardMaterial({ color: '#ff6b75', emissive: '#b51e38', emissiveIntensity: 1.6 });
+const enemyPositions = [[-3.2, -3.8], [3.3, -5.2], [0.5, -9]];
+for (let index = 0; index < enemyPositions.length; index++) {
+  const enemy = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.43, 0.62, 5, 10), enemyBodyMaterial.clone());
+  body.position.y = 1.0; body.castShadow = true; enemy.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), enemyBodyMaterial.clone());
+  head.position.y = 1.78; head.castShadow = true; enemy.add(head);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), enemyEyeMaterial);
+    eye.position.set(side * 0.13, 1.82, 0.29); enemy.add(eye);
+  }
+  const barBack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: '#222b35' }));
+  barBack.position.y = 2.35; enemy.add(barBack);
+  const barFill = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.055, 0.07), new THREE.MeshBasicMaterial({ color: '#e45d68' }));
+  barFill.position.set(0, 2.35, 0.04); enemy.add(barFill);
+  enemy.position.set(enemyPositions[index][0], 0, enemyPositions[index][1]);
+  enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7 };
+  scene.add(enemy);
+  enemies.push(enemy);
+}
+let defeatCount = 0;
+let attackHitDone = false;
+function hitEnemies() {
+  const facing = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+  for (const enemy of enemies) {
+    if (!enemy.userData.alive) continue;
+    const toEnemy = enemy.position.clone().sub(player.position);
+    const distance = toEnemy.length();
+    toEnemy.y = 0;
+    if (distance > 2.65 || toEnemy.lengthSq() < 0.001) continue;
+    toEnemy.normalize();
+    if (facing.dot(toEnemy) < 0.15) continue;
+    enemy.userData.hp = Math.max(0, enemy.userData.hp - 35);
+    enemy.userData.hitFlash = 0.18;
+    enemy.userData.barFill.scale.x = Math.max(0.001, enemy.userData.hp / enemy.userData.maxHp);
+    enemy.userData.barFill.position.x = -0.43 * (1 - enemy.userData.hp / enemy.userData.maxHp);
+    if (enemy.userData.hp <= 0) {
+      enemy.userData.alive = false;
+      enemy.visible = false;
+      defeatCount++;
+      document.querySelector('#defeat-count').textContent = defeatCount;
+      document.querySelector('#combat-message').textContent = defeatCount === 3 ? '訓練完了！すべての敵を倒した！' : '敵を撃破！次の敵を探そう';
+    } else {
+      document.querySelector('#combat-message').textContent = '命中！あと少しで倒せる！';
+    }
+  }
 }
 
 player.position.set(0, 0, 1.8);
@@ -346,6 +399,7 @@ function animate() {
     attackTime = Math.max(0, attackTime - dt);
     const progress = 1 - attackTime / 0.34;
     const swing = Math.sin(progress * Math.PI);
+    if (!attackHitDone && progress >= 0.38) { hitEnemies(); attackHitDone = true; }
     armPivots[1].rotation.x = -1.1 + swing * 1.9;
     armPivots[1].rotation.z = -0.45 - swing * 0.35;
     forearmPivots[1].rotation.x = -0.8 + swing * 1.1;
@@ -375,6 +429,25 @@ function animate() {
   const jumpPose = grounded ? 0 : THREE.MathUtils.clamp(jumpVelocity * 0.09, -0.55, 0.55);
   legPivots.forEach((pivot, i) => { pivot.rotation.x += (jumpPose * (i === 0 ? -0.55 : -0.55) - pivot.rotation.x) * Math.min(1, dt * 9); });
   armPivots.forEach((pivot, i) => { if (!(i === 1 && attackTime > 0)) pivot.rotation.z = (i === 0 ? -1 : 1) * (moving ? 0.04 : 0.015); });
+  for (const enemy of enemies) {
+    const data = enemy.userData;
+    if (!data.alive) continue;
+    const toPlayer = player.position.clone().sub(enemy.position);
+    toPlayer.y = 0;
+    const distance = toPlayer.length();
+    if (distance > 1.55 && distance < 22) {
+      toPlayer.normalize();
+      enemy.position.addScaledVector(toPlayer, dt * 1.15);
+      enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+    }
+    data.phase += dt * 2.2;
+    enemy.position.y = Math.sin(data.phase) * 0.035;
+    if (data.hitFlash > 0) {
+      data.hitFlash = Math.max(0, data.hitFlash - dt);
+      data.body.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
+      data.head.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
+    }
+  }
   const target = player.position.clone().add(new THREE.Vector3(0, cameraMode === 'FPS' ? 2.0 : 1.3, 0));
   const distance = cameraMode === 'FPS' ? 0.12 : 7.5;
   const desired = target.clone().add(new THREE.Vector3(Math.sin(yaw) * distance, Math.sin(pitch) * distance + (cameraMode === 'FPS' ? 0 : 2.0), Math.cos(yaw) * distance));
