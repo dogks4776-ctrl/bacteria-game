@@ -860,6 +860,10 @@ creator.innerHTML = `
       <button class="swatch" data-color="#a85f78" style="--swatch:#a85f78" aria-label="赤紫"></button>
       <button class="swatch" data-color="#7da9c9" style="--swatch:#7da9c9" aria-label="青髪"></button>
     </div>
+    <div class="creator-section-title">顔の形</div>
+    <select id="face-shape" class="creator-select"><option value="oval">たまご型</option><option value="round">丸型</option><option value="angular">シャープ型</option></select>
+    <div class="creator-section-title">体格</div>
+    <select id="body-frame" class="creator-select"><option value="standard">標準</option><option value="compact">コンパクト</option><option value="broad">がっしり</option></select>
     <div class="creator-section-title">髪型</div>
     <select id="hair-style" class="creator-select"><option value="short">ショート</option><option value="spiky">スパイキー</option><option value="long">ロング</option></select>
     <div class="creator-section-title">肌の色</div>
@@ -915,6 +919,30 @@ for(const [id,material] of [['skin-swatches',faceMat],['eye-swatches',irisMat]])
   });
 }
 applyHairStyle('short');
+const faceShapes={
+  oval:[1,1,1],
+  round:[1.12,.96,1],
+  angular:[.94,1.08,.96]
+};
+creator.querySelector('#face-shape').addEventListener('change',e=>{
+  const shape=faceShapes[e.target.value]||faceShapes.oval;
+  head.scale.set(...shape);
+  eyes.forEach((eye,index)=>{eye.position.x=(index===0?-.115:.115)*shape[0];});
+});
+const bodyFrames={
+  standard:{torso:1,shoulder:.48,arm:1,hip:.22},
+  compact:{torso:.92,shoulder:.44,arm:.94,hip:.2},
+  broad:{torso:1.13,shoulder:.56,arm:1.08,hip:.25}
+};
+creator.querySelector('#body-frame').addEventListener('change',e=>{
+  const frame=bodyFrames[e.target.value]||bodyFrames.standard;
+  torso.scale.x=frame.torso;
+  armPivots.forEach((pivot,index)=>{
+    pivot.position.x=(index===0?-1:1)*frame.shoulder;
+    pivot.scale.set(frame.arm,1,frame.arm);
+  });
+  legPivots.forEach((pivot,index)=>{pivot.position.x=(index===0?-1:1)*frame.hip;});
+});
 creator.querySelector('#height-range').addEventListener('input', e => {
   const scale = Number(e.target.value);
   player.scale.set(scale, scale, scale);
