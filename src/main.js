@@ -141,7 +141,58 @@ portal.position.set(0,2.15,-.12); dungeonGate.add(portal);
 const portalRing=new THREE.Mesh(new THREE.TorusGeometry(1.72,.09,12,64),new THREE.MeshBasicMaterial({color:'#9cf4ff',transparent:true,opacity:.9}));
 portalRing.position.set(0,2.15,-.08); dungeonGate.add(portalRing);
 const gateLight=new THREE.PointLight('#66dff5',3.2,11); gateLight.position.set(0,2.1,1.1); dungeonGate.add(gateLight);
+
 dungeonGate.position.set(0,0,-26); scene.add(dungeonGate);
+
+// STEP 17: a sealed cave chamber connected to the village gate.
+const caveFloor=new THREE.Mesh(new THREE.PlaneGeometry(22,22),new THREE.MeshStandardMaterial({color:'#343b46',roughness:1}));
+caveFloor.rotation.x=-Math.PI/2; caveFloor.position.set(30,.035,0); caveFloor.receiveShadow=true; scene.add(caveFloor);
+const caveWallMat=new THREE.MeshStandardMaterial({color:'#424b57',roughness:1});
+function caveWall(x,y,z,w,h,d) {
+  const wall=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),caveWallMat);
+  wall.position.set(x,y,z); wall.castShadow=true; wall.receiveShadow=true; scene.add(wall); return wall;
+}
+caveWall(30,3.2,-11,22,6.4,.8); caveWall(30,3.2,11,22,6.4,.8);
+caveWall(19,3.2,0,.8,6.4,22); caveWall(41,3.2,0,.8,6.4,22);
+const caveCeiling=new THREE.Mesh(new THREE.BoxGeometry(22,.7,22),new THREE.MeshStandardMaterial({color:'#303640',roughness:1}));
+caveCeiling.position.set(30,6.55,0); caveCeiling.receiveShadow=true; scene.add(caveCeiling);
+const caveLight=new THREE.PointLight('#8c9cff',2.2,22); caveLight.position.set(30,4.8,0); scene.add(caveLight);
+const caveGlow=new THREE.PointLight('#55d9d0',1.8,13); caveGlow.position.set(34,2.6,-5); scene.add(caveGlow);
+const crystalMat=new THREE.MeshStandardMaterial({color:'#71d8dc',emissive:'#237e8b',emissiveIntensity:1.1,roughness:.22,metalness:.25});
+for(const [x,z,h] of [[23,-6,2.1],[37,-7,2.8],[25,7,1.7],[36,6,2.3],[33,-2,1.35]]) {
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.65,0),crystalMat);
+  crystal.scale.set(.65,h,.65); crystal.position.set(x,h*.7,z); crystal.rotation.z=.12; crystal.castShadow=true; scene.add(crystal);
+}
+const caveExit=new THREE.Group();
+const exitRing=new THREE.Mesh(new THREE.TorusGeometry(1.55,.1,12,48),new THREE.MeshBasicMaterial({color:'#9cf4ff',transparent:true,opacity:.95}));
+exitRing.position.set(0,2,0); caveExit.add(exitRing);
+const exitDisk=new THREE.Mesh(new THREE.CircleGeometry(1.48,40),new THREE.MeshBasicMaterial({color:'#65d9e8',transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+exitDisk.position.z=-.03; exitDisk.position.y=2; caveExit.add(exitDisk);
+caveExit.position.set(30,0,9.8); scene.add(caveExit);
+
+function createCaveEnemy(x,z,index) {
+  const enemy=new THREE.Group();
+  const hide=new THREE.MeshStandardMaterial({color:'#43516a',roughness:.62,metalness:.12});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.7,5,10),hide);
+  body.position.y=1; body.castShadow=true; enemy.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),hide.clone());
+  head.position.y=1.78; head.castShadow=true; enemy.add(head);
+  const eyeMat=new THREE.MeshBasicMaterial({color:'#65f2e0'});
+  for(const side of [-1,1]) {
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),eyeMat);
+    eye.position.set(side*.14,1.82,.29); enemy.add(eye);
+  }
+  const barBack=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.06),new THREE.MeshBasicMaterial({color:'#222b35'}));
+  barBack.position.y=2.35; enemy.add(barBack);
+  const barFill=new THREE.Mesh(new THREE.BoxGeometry(.86,.055,.07),new THREE.MeshBasicMaterial({color:'#64d8ca'}));
+  barFill.position.set(0,2.35,.04); enemy.add(barFill);
+  enemy.position.set(x,0,z);
+  enemy.userData={hp:125,maxHp:125,alive:true,body,head,barFill,hitFlash:0,phase:index*1.3,attackCooldown:1+index*.4,windup:0,frozenTime:0,burnTime:0,burnTick:0,knockback:new THREE.Vector3(),flashColor:'#b0fff0'};
+  scene.add(enemy); enemies.push(enemy);
+}
+createCaveEnemy(27.2,-2,1);
+createCaveEnemy(34,-4.5,2);
+
 
 const questGuide=createTownNpc(-1.9,-1.9,'案内人','#557b9e');
 const traderNpc=createTownNpc(2.0,-1.9,'商人','#8a6b9b');
@@ -334,6 +385,8 @@ function updateQuestProgress(kind,amount=1) {
 }
 let nearbyNpc=null;
 let nearbyGate=false;
+let nearbyExit=false;
+let currentRegion='village';
 let dialogueOpen=false;
 function openNpcDialogue(npc) {
   if(!npc)return;
@@ -368,7 +421,8 @@ function closeNpcDialogue() {
 function interactWithNpc() {
   if(dialogueOpen) return;
   if(nearbyNpc) { openNpcDialogue(nearbyNpc); return; }
-  if(nearbyGate) document.querySelector('#combat-message').textContent='古代遺跡の門だ。奥から不思議な光が漏れている…（ダンジョン探索は次の拡張で解放）';
+  if(nearbyGate) { currentRegion='dungeon'; player.position.set(30,0,7.2); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='古代洞窟に入った！光る結晶に気をつけよう'; scene.background.set('#202a3b'); scene.fog.color.set('#202a3b'); document.querySelector('.scene-label span').textContent='DUNGEON 01'; document.querySelector('.scene-label b').textContent='古代結晶の洞窟'; return; }
+  if(nearbyExit) { currentRegion='village'; player.position.set(0,0,-21.5); velocity.set(0,0,0); document.querySelector('#combat-message').textContent='村へ戻った'; scene.background.set('#9ab7c4'); scene.fog.color.set('#9ab7c4'); document.querySelector('.scene-label span').textContent='VILLAGE 01'; document.querySelector('.scene-label b').textContent='はじまりの村'; }
 }
 function renderQuests() {
   const root=document.querySelector('#quest-list');
@@ -799,17 +853,19 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   nearbyNpc=null;
-  nearbyGate=player.position.distanceTo(dungeonGate.position)<4.2;
+  nearbyGate=currentRegion==='village' && player.position.distanceTo(dungeonGate.position)<4.2;
+  nearbyExit=currentRegion==='dungeon' && player.position.distanceTo(caveExit.position)<3.2;
+  exitRing.rotation.z+=dt*.35;
   portalRing.rotation.z+=dt*.45;
   portal.material.opacity=.28+Math.sin(clock.elapsedTime*2.2)*.12;
-  for(const npc of [questGuide,traderNpc]) {
+  for(const npc of (currentRegion==='village'?[questGuide,traderNpc]:[])) {
     npc.userData.marker.rotation.y+=dt*1.5;
     npc.userData.marker.position.y=2.55+Math.sin(clock.elapsedTime*2.4)*.08;
     if(player.position.distanceTo(npc.position)<3.2 && (!nearbyNpc || player.position.distanceTo(npc.position)<player.position.distanceTo(nearbyNpc.position))) nearbyNpc=npc;
   }
   const prompt=document.querySelector('#npc-prompt');
-  prompt.textContent=nearbyGate?'Eキーで遺跡の門を調べる':'Eキーで話しかける';
-  prompt.classList.toggle('visible',(!!nearbyNpc||nearbyGate)&&!dialogueOpen);
+  prompt.textContent=nearbyGate?'Eキーで洞窟に入る':nearbyExit?'Eキーで村へ戻る':'Eキーで話しかける';
+  prompt.classList.toggle('visible',(!!nearbyNpc||nearbyGate||nearbyExit)&&!dialogueOpen);
   playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
@@ -936,6 +992,7 @@ function animate() {
       player.position.set(0, 0, 1.8);
       velocity.set(0, 0, 0);
       document.querySelector('#respawn-notice').classList.remove('visible');
+      currentRegion='village'; scene.background.set('#9ab7c4'); scene.fog.color.set('#9ab7c4'); document.querySelector('.scene-label span').textContent='VILLAGE 01'; document.querySelector('.scene-label b').textContent='はじまりの村';
       document.querySelector('#combat-message').textContent = '復帰したよ！敵の攻撃に気をつけよう';
     }
   }
