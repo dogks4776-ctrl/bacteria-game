@@ -758,6 +758,22 @@ function addElementalImpact(position,type,color){
   addImpactBurst(position,color,type==='fire'?1.65:type==='lightning'?1.35:1.2);
   if(type==='fire') addImpactBurst(position.clone().add(new THREE.Vector3(0,.45,0)),'#ffdb78',.8);
 }
+function spawnEnemyWarning(enemy,radius,duration,color){
+  const warning=new THREE.Mesh(new THREE.RingGeometry(.9,1,56),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.58,side:THREE.DoubleSide,depthWrite:false}));
+  warning.rotation.x=-Math.PI/2;warning.position.set(enemy.position.x,.075,enemy.position.z);scene.add(warning);
+  const started=clock.elapsedTime;
+  const animate=()=>{const t=(clock.elapsedTime-started)/duration;if(t>=1){scene.remove(warning);warning.geometry.dispose();warning.material.dispose();return;}
+    warning.scale.setScalar(radius*(.28+t*.72));warning.material.opacity=.2+Math.sin(t*Math.PI*9)*.28;
+    requestAnimationFrame(animate);};requestAnimationFrame(animate);
+}
+function spawnEnemyImpactWave(enemy,radius,color,duration=.48){
+  const wave=new THREE.Mesh(new THREE.RingGeometry(.72,1,64),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  wave.rotation.x=-Math.PI/2;wave.position.set(enemy.position.x,.11,enemy.position.z);scene.add(wave);
+  const started=clock.elapsedTime;
+  const animate=()=>{const t=(clock.elapsedTime-started)/duration;if(t>=1){scene.remove(wave);wave.geometry.dispose();wave.material.dispose();return;}
+    wave.scale.setScalar(.45+t*radius);wave.material.opacity=.95*(1-t);requestAnimationFrame(animate);};requestAnimationFrame(animate);
+  addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,.35,0)),color,enemy.userData.isBoss?1.35:.62);
+}
 function triggerElementalReaction(enemy,type){
   const data=enemy.userData;
   if(!data.elementalFx){
@@ -1425,6 +1441,8 @@ function animate() {
     const windupDuration=boss ? (data.bossPhase===2?.95:.82) : .28;
     if (data.frozenTime<=0 && data.stunTime<=0 && distance < attackRange && data.attackCooldown <= 0 && respawnTimer <= 0) {
       data.windup = windupDuration;
+      data.windupDuration=windupDuration;
+      spawnEnemyWarning(enemy,boss?(data.bossPhase===2?8.2:5.8):1.9,boss?windupDuration:.28,boss?(data.bossPhase===2?'#b7a6ff':'#78f5e8'):'#ff9b65');
       if(boss) {
         data.attackPattern=data.bossPhase===2?(data.attackPattern+1)%2:0;
         data.attackCooldown=data.bossPhase===2?2.15:3.1;
@@ -1441,10 +1459,9 @@ function animate() {
         data.body.scale.set(1, 1, 1);
         if(boss) {
           const phaseTwo=data.bossPhase===2;
-          const pulse=new THREE.Mesh(new THREE.RingGeometry(.7,1,48),new THREE.MeshBasicMaterial({color:phaseTwo?'#a5a0ff':'#70e9df',transparent:true,opacity:.9,side:THREE.DoubleSide}));
-          pulse.rotation.x=-Math.PI/2; pulse.position.set(enemy.position.x,.12,enemy.position.z); scene.add(pulse);
-          const started=clock.elapsedTime, duration=phaseTwo?.82:.55, radius=phaseTwo?8.2:5.8;
-          const expand=()=>{const t=(clock.elapsedTime-started)/duration;if(t>=1){scene.remove(pulse);pulse.geometry.dispose();pulse.material.dispose();return;}pulse.scale.setScalar(1+t*radius);pulse.material.opacity=.9*(1-t);requestAnimationFrame(expand);}; requestAnimationFrame(expand);
+          const duration=phaseTwo?.82:.55, radius=phaseTwo?8.2:5.8;
+          spawnEnemyImpactWave(enemy,radius,phaseTwo?'#b7a6ff':'#78f5e8',duration);
+          cameraShake=Math.max(cameraShake,phaseTwo?.3:.2);
           if(phaseTwo) {
             if(distance<radius && dodgeTime<=0) damagePlayer(28);
             const burst=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),new THREE.MeshBasicMaterial({color:'#a8a0ff',wireframe:true,transparent:true,opacity:.9}));
@@ -1452,7 +1469,10 @@ function animate() {
             const burstStart=clock.elapsedTime;
             const burstAnim=()=>{const t=(clock.elapsedTime-burstStart)/.6;if(t>=1){scene.remove(burst);burst.geometry.dispose();burst.material.dispose();return;}burst.position.y+=.035;burst.scale.setScalar(1+t*3);burst.material.opacity=.9*(1-t);requestAnimationFrame(burstAnim);};requestAnimationFrame(burstAnim);
           } else if(distance<radius && dodgeTime<=0) damagePlayer(22);
-        } else if(distance<1.9) damagePlayer(12);
+        } else {
+          spawnEnemyImpactWave(enemy,2.6,'#ff9b65',.34);
+          if(distance<1.9 && dodgeTime<=0){damagePlayer(12);cameraShake=Math.max(cameraShake,.2);}
+        }
       }
     } else {
       data.body.position.z = THREE.MathUtils.damp(data.body.position.z, 0, 12, dt);
@@ -1468,10 +1488,11 @@ function animate() {
       data.attackAnim=Math.max(0,(data.attackAnim||0)-dt);
       data.hitReact=Math.max(0,(data.hitReact||0)-dt);
       const attackBlend=data.attackAnim>0?Math.sin((1-data.attackAnim/.34)*Math.PI):0;
+      const prepBlend=data.windup>0?THREE.MathUtils.clamp(1-data.windup/(data.windupDuration||.82),0,1):0;
       const hitBlend=data.hitReact>0?Math.sin((data.hitReact/.22)*Math.PI):0;
       rig.legs.forEach((pivot,i)=>{const side=i===0?1:-1;pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,stride*.58*side,12,dt);rig.lowerLegs[i].rotation.x=THREE.MathUtils.damp(rig.lowerLegs[i].rotation.x,Math.max(0,-stride*side)*.65,12,dt);});
-      rig.arms.forEach((pivot,i)=>{const side=i===0?1:-1;const attack=i===1?(-1.15+attackBlend*1.75):0;pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,attack-stride*.35*side-hitBlend*.5,14,dt);pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,(i===0?-.05:.05)+attackBlend*(i===1?-.45:0),12,dt);});
-      rig.body.rotation.x=THREE.MathUtils.damp(rig.body.rotation.x,-attackBlend*.16+hitBlend*.18,10,dt);
+      rig.arms.forEach((pivot,i)=>{const side=i===0?1:-1;const attack=i===1?(-1.15+attackBlend*1.75-prepBlend*.62):0;pivot.rotation.x=THREE.MathUtils.damp(pivot.rotation.x,attack-stride*.35*side-hitBlend*.5,14,dt);pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,(i===0?-.05:.05)+attackBlend*(i===1?-.45:0)+prepBlend*(i===1?-.12:.08),12,dt);});
+      rig.body.rotation.x=THREE.MathUtils.damp(rig.body.rotation.x,-attackBlend*.16+prepBlend*.14+hitBlend*.18,10,dt);
       rig.head.rotation.x=THREE.MathUtils.damp(rig.head.rotation.x,hitBlend*.12,10,dt);
     }
     enemy.position.y = Math.sin(data.phase) * 0.025;
