@@ -23,7 +23,7 @@ app.innerHTML = `
         </div>
       </section>
       <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替</div>
-      <div class="mobile-controls" aria-hidden="true"><div class="joystick">●</div><div class="mobile-actions"><button>視点</button><button>跳ぶ</button></div></div>
+      <div class="mobile-controls" aria-hidden="true"><div class="joystick" id="joystick"><span id="stick-knob">●</span></div><div class="mobile-actions"><button id="mobile-camera">視点</button><button id="mobile-jump">跳ぶ</button></div></div>
     </main>
     <footer class="footer"><span>BACTERIA DEVELOPMENT BUILD 0.1</span><span>SOLO ADVENTURE · CO-OP UP TO 4</span></footer>
   </div>
@@ -125,6 +125,8 @@ rune.position.y = 0.04;
 player.add(rune);
 
 let cameraMode = 'TPS';
+let virtualX = 0;
+let virtualY = 0;
 let yaw = Math.PI * 0.25;
 let pitch = 0.25;
 const keys = new Set();
@@ -134,6 +136,29 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 document.querySelector('#camera-button').addEventListener('click', toggleCamera);
+document.querySelector('#mobile-camera').addEventListener('click', toggleCamera);
+document.querySelector('#mobile-jump').addEventListener('pointerdown', () => { if (grounded) { jumpVelocity = 6.5; grounded = false; } });
+const joystick = document.querySelector('#joystick');
+const stickKnob = document.querySelector('#stick-knob');
+let joystickPointer = null;
+function updateJoystick(e) {
+  const rect = joystick.getBoundingClientRect();
+  const dx = e.clientX - (rect.left + rect.width / 2);
+  const dy = e.clientY - (rect.top + rect.height / 2);
+  const limit = rect.width * 0.32;
+  const length = Math.min(Math.hypot(dx, dy), limit);
+  const angle = Math.atan2(dy, dx);
+  const x = Math.cos(angle) * length;
+  const y = Math.sin(angle) * length;
+  virtualX = x / limit;
+  virtualY = y / limit;
+  stickKnob.style.transform = `translate(${x}px, ${y}px)`;
+}
+joystick.addEventListener('pointerdown', e => { joystickPointer = e.pointerId; joystick.setPointerCapture(e.pointerId); updateJoystick(e); });
+joystick.addEventListener('pointermove', e => { if (e.pointerId === joystickPointer) updateJoystick(e); });
+function releaseJoystick(e) { if (e.pointerId === joystickPointer) { joystickPointer = null; virtualX = 0; virtualY = 0; stickKnob.style.transform = 'translate(0, 0)'; } }
+joystick.addEventListener('pointerup', releaseJoystick);
+joystick.addEventListener('pointercancel', releaseJoystick);
 function toggleCamera() {
   cameraMode = cameraMode === 'TPS' ? 'FPS' : 'TPS';
   document.querySelector('#camera-button').textContent = `視点：${cameraMode}`;
@@ -177,6 +202,8 @@ function animate() {
   if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(forward);
   if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
   if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+  move.addScaledVector(right, virtualX);
+  move.addScaledVector(forward, -virtualY);
   if (move.lengthSq() > 0) {
     move.normalize();
     player.position.addScaledVector(move, 4.2 * dt);
