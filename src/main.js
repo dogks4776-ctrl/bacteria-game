@@ -239,6 +239,17 @@ path.position.set(0, 0.025, -7);
 scene.add(path);
 
 const player = new THREE.Group();
+let castVisualTime=0;
+let castVisualColor='#ff854c';
+const castingEffect=new THREE.Group();
+castingEffect.visible=false;
+const castingCore=new THREE.Mesh(new THREE.SphereGeometry(.13,16,12),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95}));
+castingEffect.add(castingCore);
+const castingAura=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),new THREE.MeshBasicMaterial({color:'#ff854c',transparent:true,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:false}));
+castingEffect.add(castingAura);
+const castingRings=[];
+for(let n=0;n<3;n++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.22+n*.075,.014,6,28),new THREE.MeshBasicMaterial({color:'#ff854c',transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));ring.rotation.set(n*.9,n*.65,n*.4);castingEffect.add(ring);castingRings.push(ring);}
+player.add(castingEffect);
 const bodyMat = new THREE.MeshStandardMaterial({ color: '#d9e4ec', roughness: 0.62, metalness: 0.08 });
 const darkMat = new THREE.MeshStandardMaterial({ color: '#29384a', roughness: 0.7 });
 const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.78, 5, 10), bodyMat);
@@ -483,8 +494,11 @@ function castSpell(type) {
   const spec=spellSpecs[type];
   if(!spec || spellCooldowns[type]>0 || playerMp<spec.cost || respawnTimer>0) return;
   playerMp-=spec.cost; spellCooldowns[type]=spec.cooldown; updateMana();
+  castVisualTime=.34; castVisualColor=spec.color; castingEffect.visible=true;
+  castingAura.material.color.set(spec.color); castingRings.forEach(r=>r.material.color.set(spec.color));
+  castingEffect.position.set(.68,1.08,.38); castingEffect.scale.setScalar(.65);
   const target=enemies.filter(e=>e.userData.alive).sort((a,b)=>a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position))[0];
-  const origin=player.position.clone().add(new THREE.Vector3(0,1.25,0));
+  const origin=player.localToWorld(new THREE.Vector3(.68,1.08,.38));
   const direction=target?target.position.clone().add(new THREE.Vector3(0,1,0)).sub(origin).normalize():new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
   const group=new THREE.Group(); group.position.copy(origin).addScaledVector(direction,.8);
   const glow=new THREE.MeshBasicMaterial({color:spec.color,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -506,7 +520,12 @@ function castSpell(type) {
   group.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),direction);
   scene.add(group);
   activeSpells.push({mesh:group,direction,spec,life:1.8,type,age:0});
-  addImpactBurst(origin,spec.color,.55);
+  addImpactBurst(origin,spec.color,.72);
+  const launchRing=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,7,28),new THREE.MeshBasicMaterial({color:spec.color,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  launchRing.position.copy(origin); launchRing.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),direction); scene.add(launchRing);
+  const ringStart=clock.elapsedTime;
+  const animateLaunch=()=>{const t=(clock.elapsedTime-ringStart)/.24;if(t>=1){scene.remove(launchRing);launchRing.geometry.dispose();launchRing.material.dispose();return;}launchRing.scale.setScalar(1+t*2.8);launchRing.material.opacity=.9*(1-t);requestAnimationFrame(animateLaunch);};
+  requestAnimationFrame(animateLaunch);
   document.querySelector('#combat-message').textContent=`${spec.name}！`;
 }
 
@@ -1246,6 +1265,19 @@ function animate() {
     player.rotation.y += angleDelta * (1 - Math.exp(-14 * dt));
   }
   attackCooldown = Math.max(0, attackCooldown - dt);
+  if(castVisualTime>0){
+    castVisualTime=Math.max(0,castVisualTime-dt);
+    const progress=1-castVisualTime/.34;
+    const pulse=1+Math.sin(clock.elapsedTime*28)*.16;
+    castingEffect.visible=true; castingEffect.scale.setScalar((.65+progress*.9)*pulse);
+    castingEffect.rotation.y+=dt*9; castingRings.forEach((ring,i)=>{ring.rotation.x+=dt*(5+i*2);ring.rotation.y+=dt*(7+i*2);ring.material.opacity=.8*(1-progress*.55);});
+    castingCore.material.opacity=.95-progress*.25; castingAura.material.opacity=.28*(1-progress*.45);
+    armPivots[1].rotation.x=THREE.MathUtils.damp(armPivots[1].rotation.x,-1.05,18,dt);
+    armPivots[1].rotation.z=THREE.MathUtils.damp(armPivots[1].rotation.z,-.32,18,dt);
+    forearmPivots[1].rotation.x=THREE.MathUtils.damp(forearmPivots[1].rotation.x,-.72,18,dt);
+    torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.08,12,dt);
+    if(castVisualTime===0)castingEffect.visible=false;
+  }
   if (attackTime > 0) {
     attackTime = Math.max(0, attackTime - dt);
     const progress = 1 - attackTime / 0.34;
