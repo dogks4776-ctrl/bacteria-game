@@ -748,6 +748,40 @@ function addElementalImpact(position,type,color){
   addImpactBurst(position,color,type==='fire'?1.65:type==='lightning'?1.35:1.2);
   if(type==='fire') addImpactBurst(position.clone().add(new THREE.Vector3(0,.45,0)),'#ffdb78',.8);
 }
+function triggerElementalReaction(enemy,type){
+  const data=enemy.userData;
+  if(!data.elementalFx){
+    const root=new THREE.Group();root.position.y=1.05;root.visible=false;enemy.add(root);
+    const fire=new THREE.Group(),ice=new THREE.Group(),lightning=new THREE.Group();root.add(fire,ice,lightning);
+    for(let n=0;n<5;n++){const flame=new THREE.Mesh(new THREE.ConeGeometry(.12,.42,7),new THREE.MeshBasicMaterial({color:n%2?'#ff7042':'#ffd36b',transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false}));const a=n/5*Math.PI*2;flame.position.set(Math.cos(a)*.48,.05,Math.sin(a)*.48);flame.rotation.z=Math.PI;fire.add(flame);}
+    const iceRing=new THREE.Mesh(new THREE.TorusGeometry(.58,.035,7,28),new THREE.MeshBasicMaterial({color:'#a9f4ff',transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));iceRing.rotation.x=Math.PI/2;ice.add(iceRing);
+    for(let n=0;n<6;n++){const shard=new THREE.Mesh(new THREE.OctahedronGeometry(.15,0),new THREE.MeshBasicMaterial({color:'#c8f8ff',transparent:true,opacity:.9}));const a=n/6*Math.PI*2;shard.position.set(Math.cos(a)*.53,.25+Math.sin(n*2)*.25,Math.sin(a)*.53);shard.scale.set(.65,1.8,.65);ice.add(shard);}
+    for(let n=0;n<3;n++){const arc=new THREE.Mesh(new THREE.TorusGeometry(.48+n*.1,.018,5,24),new THREE.MeshBasicMaterial({color:n===1?'#ffffff':'#caa2ff',transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));arc.rotation.set(n*.9,n*1.4,n*.6);lightning.add(arc);}
+    const spark=new THREE.Mesh(new THREE.IcosahedronGeometry(.12,0),new THREE.MeshBasicMaterial({color:'#ffffff',emissive:'#a96bff',emissiveIntensity:1.5}));spark.position.y=.55;lightning.add(spark);
+    data.elementalFx={root,fire,ice,lightning,phase:0};
+  }
+  const fx=data.elementalFx;fx.root.visible=true;fx.fire.visible=type==='fire';fx.ice.visible=type==='ice';fx.lightning.visible=type==='lightning';
+  data.elementalType=type;data.elementalTime=type==='fire'?1.05:type==='ice'?1.35:.62;fx.phase=0;
+  if(type==='fire') data.knockback.multiplyScalar(1.12);
+  if(type==='ice') data.frozenTime=Math.max(data.frozenTime||0,1.35);
+  if(type==='lightning') data.stunTime=Math.max(data.stunTime||0,.48);
+  addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,1,0)),type==='fire'?'#ff9b51':type==='ice'?'#a9f4ff':'#d5a4ff',type==='lightning'?.7:.48);
+}
+function updateElementalReaction(enemy,dt){
+  const data=enemy.userData,fx=data.elementalFx;
+  if(data.stunTime>0)data.stunTime=Math.max(0,data.stunTime-dt);
+  if(!fx)return;
+  if(data.elementalTime>0){
+    data.elementalTime=Math.max(0,data.elementalTime-dt);fx.phase+=dt;
+    const strength=data.elementalTime/(data.elementalType==='fire'?1.05:data.elementalType==='ice'?1.35:.62);
+    fx.root.visible=true;fx.root.scale.setScalar(.9+Math.sin(fx.phase*16)*.08);
+    fx.root.rotation.y+=dt*(data.elementalType==='lightning'?12:3);
+    fx.fire.children.forEach((part,i)=>{part.scale.y=.75+Math.sin(fx.phase*19+i)*.55;});
+    fx.ice.rotation.x=Math.sin(fx.phase*3)*.12;
+    fx.lightning.visible=data.elementalType==='lightning'&&Math.sin(fx.phase*48)>-.35;
+    fx.root.children.forEach(group=>{group.children.forEach(part=>{if(part.material)part.material.opacity=Math.max(.18,strength);});});
+  }else{fx.root.visible=false;data.elementalType=null;}
+}
 function updateSpells(dt) {
   for (let i=activeSpells.length-1;i>=0;i--) {
     const spell=activeSpells[i];
@@ -766,15 +800,16 @@ function updateSpells(dt) {
       for(const enemy of enemies) {
         if(!enemy.userData.alive || enemy.position.distanceTo(spell.mesh.position)>spell.spec.radius+0.7) continue;
         damageEnemy(enemy,spell.spec.damage * weaponCatalog[equippedWeapon].magic,spell.spec.color);
+        triggerElementalReaction(enemy,spell.type);
         const push=enemy.position.clone().sub(player.position); push.y=0;
-        if(push.lengthSq()>0.001) { push.normalize(); enemy.userData.knockback.addScaledVector(push,spell.type==='fire'?3.8:spell.type==='lightning'?2.8:1.2); }
+        if(push.lengthSq()>0.001) { push.normalize(); enemy.userData.knockback.addScaledVector(push,spell.type==='fire'?5.4:spell.type==='lightning'?3.5:1.0); }
         if(spell.type==='fire') enemy.userData.burnTime=2.4;
-        if(spell.type==='ice') enemy.userData.frozenTime=1.35;
         if(spell.type==='lightning') {
           const chained=enemies.filter(other=>other!==enemy && other.userData.alive && other.position.distanceTo(enemy.position)<4.2)
             .sort((a,b)=>a.position.distanceToSquared(enemy.position)-b.position.distanceToSquared(enemy.position))[0];
           if(chained) {
             damageEnemy(chained,24 * weaponCatalog[equippedWeapon].magic,'#d5a4ff');
+            triggerElementalReaction(chained,'lightning');
             const points=[enemy.position.clone().add(new THREE.Vector3(0,1.1,0)),chained.position.clone().add(new THREE.Vector3(0,1.1,0))];
             const delta=points[1].clone().sub(points[0]);
             const bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,delta.length(),6),new THREE.MeshBasicMaterial({color:'#d5a4ff'}));
@@ -1332,6 +1367,7 @@ function animate() {
   });
   for (const enemy of enemies) {
     const data = enemy.userData;
+    updateElementalReaction(enemy,dt);
     if (!data.alive) {
       if(data.deathElapsed!==undefined && enemy.visible){
         data.deathElapsed+=dt;
@@ -1352,6 +1388,7 @@ function animate() {
     toPlayer.y = 0;
     const distance = toPlayer.length();
     data.frozenTime=Math.max(0,data.frozenTime-dt);
+    if(data.stunTime>0){data.windup=0;data.attackCooldown=Math.max(data.attackCooldown,.18);}
     if(data.burnTime>0) {
       data.burnTime=Math.max(0,data.burnTime-dt); data.burnTick-=dt;
       if(data.burnTick<=0) { data.burnTick=0.6; damageEnemy(enemy,5,'#ff854c'); addImpactBurst(enemy.position.clone().add(new THREE.Vector3(0,1,0)),'#ff854c',0.35); }
@@ -1367,7 +1404,7 @@ function animate() {
       data.body.scale.y=1; data.head.scale.setScalar(1);
     }
     const boss=data.isBoss;
-    if (data.frozenTime<=0 && distance > (boss?3.3:1.55) && distance < 22 && respawnTimer <= 0) {
+    if (data.frozenTime<=0 && data.stunTime<=0 && distance > (boss?3.3:1.55) && distance < 22 && respawnTimer <= 0) {
       toPlayer.normalize();
       enemy.position.addScaledVector(toPlayer, dt * (boss ? 0.72 : 1.15));
       enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
@@ -1376,7 +1413,7 @@ function animate() {
     data.attackCooldown = Math.max(0, data.attackCooldown - dt);
     const attackRange=boss? (data.bossPhase===2?8:5.2):1.72;
     const windupDuration=boss ? (data.bossPhase===2?.95:.82) : .28;
-    if (data.frozenTime<=0 && distance < attackRange && data.attackCooldown <= 0 && respawnTimer <= 0) {
+    if (data.frozenTime<=0 && data.stunTime<=0 && distance < attackRange && data.attackCooldown <= 0 && respawnTimer <= 0) {
       data.windup = windupDuration;
       if(boss) {
         data.attackPattern=data.bossPhase===2?(data.attackPattern+1)%2:0;
@@ -1384,7 +1421,7 @@ function animate() {
         document.querySelector('#combat-message').textContent=data.bossPhase===2?'守護者が結晶波を準備している！距離を取ろう！':'守護者が地面を叩こうとしている！回避しよう！';
       } else data.attackCooldown=1.25;
     }
-    if (data.frozenTime<=0 && data.windup > 0) {
+    if (data.frozenTime<=0 && data.stunTime<=0 && data.windup > 0) {
       data.windup = Math.max(0, data.windup - dt);
       const telegraph = 1 - data.windup / windupDuration;
       data.body.position.z = (boss?-.28:-.18) * telegraph;
