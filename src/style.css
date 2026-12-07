@@ -79,3 +79,14 @@ button { font: inherit; }
 .combat-hud b { color: #fff; font-size: 15px; }
 .combat-hint { max-width: 210px; margin-top: 3px; color: rgba(235,243,248,.68); font-size: 9px; }
 @media (max-width: 700px) { .combat-hud { top: 12px; right: 12px; min-width: 138px; padding: 8px 10px; font-size: 10px; } .combat-hint { max-width: 145px; font-size: 8px; } }
+
+
+.player-health { margin-top: 7px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 7px; font-size: 8px; color: rgba(240,247,250,.78); }
+.player-health span { color: #9ce9d7; font-weight: 800; letter-spacing: .08em; }
+.health-track { height: 6px; min-width: 55px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.16); }
+.health-track i { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#69d9ad,#b9edb4); transition: width .18s ease, background .18s ease; }
+.health-track i.low { background: #ef7278; }
+.player-health b { font-size: 8px; font-weight: 600; white-space: nowrap; }
+.respawn-notice { position: absolute; z-index: 4; left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 14px 22px; border: 1px solid rgba(255,190,190,.5); border-radius: 8px; background: rgba(35,12,20,.82); color: #ffe5e5; font-weight: 800; letter-spacing: .08em; opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
+.respawn-notice.visible { opacity: 1; visibility: visible; }
+@media (max-width: 700px) { .player-health { grid-template-columns: auto 1fr; gap: 4px 7px; } .player-health b { grid-column: 2; } }
