@@ -19,7 +19,7 @@ app.innerHTML = `
         <p class="subcopy">仲間と出会い、まだ見ぬ世界へ。</p>
         <div class="actions">
           <button class="primary-button" id="start-button">冒険をはじめる <span>→</span></button>
-          <button class="secondary-button" id="camera-button">視点：TPS</button>
+          <button class="secondary-button" id="camera-button">視点：TPS</button><button class="secondary-button" id="creator-button">キャラクター作成</button>
         </div>
       </section>
       <div class="bottom-hint"><span class="key">WASD</span> 移動 <span class="key">SPACE</span> ジャンプ <span class="key">V</span> 視点切替</div>
@@ -115,6 +115,64 @@ for (const x of [-0.22, 0.22]) {
 }
 player.position.set(0, 0, 1.8);
 scene.add(player);
+
+const creator = document.createElement('section');
+creator.className = 'creator-panel';
+creator.innerHTML = `
+  <div class="creator-card">
+    <div class="creator-heading"><div><p class="eyebrow">HERO CUSTOMIZATION</p><h2>キャラクター作成</h2></div><button class="creator-close" id="creator-close" aria-label="閉じる">×</button></div>
+    <label class="field-label" for="hero-name">キャラクター名</label>
+    <input id="hero-name" class="creator-input" maxlength="12" value="冒険者" />
+    <div class="field-label">髪の色</div>
+    <div class="swatches" id="hair-swatches">
+      <button class="swatch selected" data-color="#29384a" style="--swatch:#29384a" aria-label="黒髪"></button>
+      <button class="swatch" data-color="#8a5838" style="--swatch:#8a5838" aria-label="茶髪"></button>
+      <button class="swatch" data-color="#d9c27a" style="--swatch:#d9c27a" aria-label="金髪"></button>
+      <button class="swatch" data-color="#a85f78" style="--swatch:#a85f78" aria-label="赤紫"></button>
+      <button class="swatch" data-color="#7da9c9" style="--swatch:#7da9c9" aria-label="青髪"></button>
+    </div>
+    <div class="field-label">衣装の色</div>
+    <div class="swatches" id="armor-swatches">
+      <button class="swatch selected" data-color="#d9e4ec" style="--swatch:#d9e4ec" aria-label="白"></button>
+      <button class="swatch" data-color="#496b9b" style="--swatch:#496b9b" aria-label="青"></button>
+      <button class="swatch" data-color="#8b4d4d" style="--swatch:#8b4d4d" aria-label="赤"></button>
+      <button class="swatch" data-color="#55775e" style="--swatch:#55775e" aria-label="緑"></button>
+      <button class="swatch" data-color="#b69a56" style="--swatch:#b69a56" aria-label="金"></button>
+    </div>
+    <label class="field-label" for="height-range">身長</label>
+    <input id="height-range" class="creator-range" type="range" min="0.85" max="1.15" step="0.05" value="1" />
+    <button id="save-hero" class="primary-button creator-save">このキャラクターで冒険する <span>→</span></button>
+    <p class="creator-note">設定はこの画面内のプレビューに反映されます。</p>
+  </div>
+`;
+document.querySelector('.scene-wrap').appendChild(creator);
+const hairSwatches = creator.querySelector('#hair-swatches');
+const armorSwatches = creator.querySelector('#armor-swatches');
+hairSwatches.addEventListener('click', e => {
+  const swatch = e.target.closest('.swatch');
+  if (!swatch) return;
+  hairSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('selected', el === swatch));
+  hair.color.set(swatch.dataset.color);
+});
+armorSwatches.addEventListener('click', e => {
+  const swatch = e.target.closest('.swatch');
+  if (!swatch) return;
+  armorSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('selected', el === swatch));
+  bodyMat.color.set(swatch.dataset.color);
+});
+creator.querySelector('#height-range').addEventListener('input', e => {
+  const scale = Number(e.target.value);
+  player.scale.set(scale, scale, scale);
+});
+document.querySelector('#creator-button').addEventListener('click', () => creator.classList.add('open'));
+creator.querySelector('#creator-close').addEventListener('click', () => creator.classList.remove('open'));
+creator.querySelector('#save-hero').addEventListener('click', () => {
+  const heroName = creator.querySelector('#hero-name').value.trim() || '冒険者';
+  document.querySelector('.hero-copy h1').textContent = heroName;
+  creator.classList.remove('open');
+  document.querySelector('.hero-copy').classList.add('dismissed');
+});
+
 
 const rune = new THREE.Mesh(
   new THREE.TorusGeometry(1.15, 0.025, 8, 64),
