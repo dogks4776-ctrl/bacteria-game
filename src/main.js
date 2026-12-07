@@ -11,6 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>VILLAGE 01</span><b>はじまりの村</b></div>
+      <div class="minimap" aria-label="周辺マップ"><div class="minimap-head"><span>WORLD MAP</span><b id="minimap-region">村エリア</b></div><canvas id="minimap-canvas" width="176" height="132"></canvas><div class="minimap-legend"><span>● 自分</span><span>◆ 敵</span><span>◇ 施設</span></div></div>
       <div id="scene" class="scene"></div><div id="boss-hud" class="boss-hud"><div class="boss-heading"><span id="boss-phase-label">PHASE 1 · ANCIENT GUARDIAN</span><b id="boss-hp-text">900 / 900</b></div><strong>古代結晶の守護者</strong><div class="boss-health-track"><i id="boss-hp-fill"></i></div></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button><button id="quest-open" class="inventory-open quest-open">クエスト一覧</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section>
 <section id="quest-modal" class="inventory-modal"><div class="inventory-window quest-window"><header><div><small>ADVENTURE LOG</small><h2>クエスト</h2></div><button id="quest-close" aria-label="閉じる">×</button></header><div id="quest-list" class="quest-list"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
 <div id="npc-prompt" class="npc-prompt">Eキーで話しかける</div>
@@ -1396,11 +1397,40 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+const minimapCanvas=document.querySelector('#minimap-canvas');
+const minimapCtx=minimapCanvas.getContext('2d');
+let minimapClock=0;
+function updateMinimap(dt) {
+  minimapClock+=dt;
+  if(minimapClock<.12)return;
+  minimapClock=0;
+  const ctx=minimapCtx,w=minimapCanvas.width,h=minimapCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='rgba(8,17,26,.82)';ctx.fillRect(0,0,w,h);
+  const px=x=>(x+16)/62*w;
+  const py=z=>(z+33)/49*h;
+  ctx.strokeStyle='rgba(180,215,220,.12)';ctx.lineWidth=1;
+  for(let x=0;x<=w;x+=22){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<=h;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  ctx.fillStyle='rgba(151,176,133,.22)';ctx.fillRect(px(-13),py(-14),px(13)-px(-13),py(12)-py(-14));
+  ctx.fillStyle='rgba(101,128,160,.34)';ctx.fillRect(px(19),py(-11),px(41)-px(19),py(11)-py(-11));
+  ctx.strokeStyle='rgba(226,204,159,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px(0),py(12));ctx.lineTo(px(0),py(-26));ctx.stroke();
+  function point(x,z,color,r=3){ctx.beginPath();ctx.arc(px(x),py(z),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
+  function diamond(x,z,color){ctx.save();ctx.translate(px(x),py(z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.fillRect(-3,-3,6,6);ctx.restore();}
+  point(-1.9,-1.9,'#e9c878',3);point(2,-1.9,'#bda3e8',3);
+  diamond(0,-26,'#8ce8f0');diamond(30,9.8,'#8ce8f0');
+  for(const enemy of enemies){if(enemy.userData?.alive)diamond(enemy.position.x,enemy.position.z,enemy.userData.isBoss?'#ffcf76':'#f08083');}
+  point(player.position.x,player.position.z,'#8fffe0',4.5);
+  ctx.strokeStyle='rgba(143,255,224,.75)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(px(player.position.x),py(player.position.z),7,0,Math.PI*2);ctx.stroke();
+  document.querySelector('#minimap-region').textContent=currentRegion==='village'?'はじまりの村':'結晶洞窟';
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   saveClock+=dt;
   if(saveClock>=5){saveClock=0;saveGame(false);}
+  updateMinimap(dt);
   nearbyNpc=null;
   nearbyGate=currentRegion==='village' && player.position.distanceTo(dungeonGate.position)<4.2;
   nearbyExit=currentRegion==='dungeon' && player.position.distanceTo(caveExit.position)<3.2;
