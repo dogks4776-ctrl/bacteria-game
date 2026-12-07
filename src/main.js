@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div></div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -195,12 +195,31 @@ for (let index = 0; index < enemyPositions.length; index++) {
   const barFill = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.055, 0.07), new THREE.MeshBasicMaterial({ color: '#e45d68' }));
   barFill.position.set(0, 2.35, 0.04); enemy.add(barFill);
   enemy.position.set(enemyPositions[index][0], 0, enemyPositions[index][1]);
-  enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7 };
+  enemy.userData = { hp: 100, maxHp: 100, alive: true, body, head, barFill, hitFlash: 0, phase: index * 1.7, attackCooldown: 0.7 + index * 0.35, windup: 0 };
   scene.add(enemy);
   enemies.push(enemy);
 }
 let defeatCount = 0;
+let playerHp = 100;
+let respawnTimer = 0;
+let damageFlash = 0;
 let attackHitDone = false;
+function updatePlayerHealth() {
+  document.querySelector('#player-hp-fill').style.width = `${playerHp}%`;
+  document.querySelector('#player-hp-text').textContent = `${playerHp} / 100`;
+  document.querySelector('#player-hp-fill').classList.toggle('low', playerHp <= 30);
+}
+function damagePlayer(amount) {
+  if (respawnTimer > 0) return;
+  playerHp = Math.max(0, playerHp - amount);
+  damageFlash = 0.22;
+  updatePlayerHealth();
+  if (playerHp <= 0) {
+    respawnTimer = 2.2;
+    document.querySelector('#respawn-notice').classList.add('visible');
+    document.querySelector('#combat-message').textContent = '回復中… 敵から少し離れて再開しよう';
+  }
+}
 function hitEnemies() {
   const facing = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
   for (const enemy of enemies) {
@@ -436,10 +455,22 @@ function animate() {
     const toPlayer = player.position.clone().sub(enemy.position);
     toPlayer.y = 0;
     const distance = toPlayer.length();
-    if (distance > 1.55 && distance < 22) {
+    if (distance > 1.55 && distance < 22 && respawnTimer <= 0) {
       toPlayer.normalize();
       enemy.position.addScaledVector(toPlayer, dt * 1.15);
       enemy.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+    }
+    data.attackCooldown = Math.max(0, data.attackCooldown - dt);
+    if (distance < 1.72 && data.attackCooldown <= 0 && respawnTimer <= 0) {
+      data.windup = 0.28;
+      data.attackCooldown = 1.25;
+    }
+    if (data.windup > 0) {
+      data.windup = Math.max(0, data.windup - dt);
+      data.body.position.z = -0.18 * (1 - data.windup / 0.28);
+      if (data.windup === 0 && distance < 1.9) damagePlayer(12);
+    } else {
+      data.body.position.z = THREE.MathUtils.damp(data.body.position.z, 0, 12, dt);
     }
     data.phase += dt * 2.2;
     enemy.position.y = Math.sin(data.phase) * 0.035;
@@ -447,6 +478,18 @@ function animate() {
       data.hitFlash = Math.max(0, data.hitFlash - dt);
       data.body.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
       data.head.material.color.set(data.hitFlash > 0 ? '#b86a72' : '#526273');
+    }
+  }
+  if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
+  if (respawnTimer > 0) {
+    respawnTimer = Math.max(0, respawnTimer - dt);
+    if (respawnTimer === 0) {
+      playerHp = 100;
+      updatePlayerHealth();
+      player.position.set(0, 0, 1.8);
+      velocity.set(0, 0, 0);
+      document.querySelector('#respawn-notice').classList.remove('visible');
+      document.querySelector('#combat-message').textContent = '復帰したよ！敵の攻撃に気をつけよう';
     }
   }
   const target = player.position.clone().add(new THREE.Vector3(0, cameraMode === 'FPS' ? 2.0 : 1.3, 0));
@@ -457,6 +500,7 @@ function animate() {
   rune.rotation.z += dt * 0.25;
   renderer.render(scene, camera);
 }
+updatePlayerHealth();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
