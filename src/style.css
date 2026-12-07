@@ -149,3 +149,29 @@ button { font: inherit; }
 .loot-entry small { color:#b9a3e8; margin-left:3px; }
 .loot-entry b { color:#fff; font-variant-numeric:tabular-nums; }
 .loot-notice { color:#a8d8c9; font-size:8px; line-height:1.4; }
+
+
+.inventory-open { width:100%; margin-top:3px; padding:6px 8px; border:1px solid rgba(155,190,225,.35); border-radius:5px; color:#eaf4ff; background:rgba(65,105,145,.25); font:inherit; font-size:9px; cursor:pointer; }
+.inventory-open:hover { background:rgba(85,135,185,.4); }
+.inventory-modal { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(4,9,18,.78); backdrop-filter:blur(8px); }
+.inventory-modal.visible { display:flex; }
+.inventory-window { width:min(520px,100%); max-height:min(76vh,620px); overflow:auto; padding:18px; border:1px solid rgba(173,205,235,.28); border-radius:13px; color:#edf4fc; background:linear-gradient(145deg,rgba(25,39,58,.98),rgba(11,19,31,.98)); box-shadow:0 20px 80px rgba(0,0,0,.5); }
+.inventory-window header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.inventory-window header small { color:#9bb8d7; font-size:9px; letter-spacing:.18em; }
+.inventory-window h2 { margin:3px 0 0; font-size:21px; }
+#inventory-close { width:34px; height:34px; border:1px solid rgba(255,255,255,.18); border-radius:50%; color:white; background:rgba(255,255,255,.08); font-size:22px; cursor:pointer; }
+.inventory-items { display:grid; gap:8px; }
+.inventory-card { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid rgba(255,255,255,.11); border-radius:8px; background:rgba(255,255,255,.045); }
+.rarity-dot { width:10px; height:10px; flex:0 0 10px; border-radius:50%; box-shadow:0 0 12px currentColor; }
+.inventory-info { flex:1; min-width:0; }
+.inventory-info b { display:block; font-size:12px; }
+.inventory-info small { display:block; margin-top:2px; color:#b8c6d8; font-size:9px; }
+.inventory-info p { margin:4px 0 0; color:#9eacbd; font-size:10px; }
+.inventory-card button { padding:7px 10px; border:1px solid rgba(150,190,230,.32); border-radius:5px; color:#eef6ff; background:rgba(77,125,175,.28); font:inherit; font-size:10px; cursor:pointer; }
+.inventory-card button:disabled { opacity:.48; cursor:default; }
+.inventory-empty { padding:20px; color:#aab9ca; text-align:center; font-size:12px; }
+@media (max-width:600px) {
+ .inventory-window { padding:14px; }
+ .inventory-card { gap:7px; padding:8px; }
+ .inventory-card button { padding:7px; font-size:9px; }
+}
