@@ -11,7 +11,7 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div></div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div></div></div></div></div><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -221,6 +221,50 @@ function castSpell(type) {
   document.querySelector('#combat-message').textContent = `${spec.name}！`;
 }
 
+const lootItems = {
+  bronze: { type:'weapon', name:'ブロンズソード', rarity:'通常', color:'#c7a77b' },
+  storm: { type:'weapon', name:'ストームブレード', rarity:'レア', color:'#75c9ff' },
+  arcane: { type:'weapon', name:'アーケインロッド', rarity:'エピック', color:'#c59aff' },
+  cloth: { type:'armor', name:'旅人の服', rarity:'通常', color:'#b8c4a4' },
+  guardian: { type:'armor', name:'守護者の鎧', rarity:'レア', color:'#75c9ff' },
+  mystic: { type:'armor', name:'神秘のローブ', rarity:'エピック', color:'#c59aff' }
+};
+const inventory = {};
+const worldDrops = [];
+function updateLootUI(message='') {
+  const list=document.querySelector('#loot-list');
+  const entries=Object.entries(inventory).filter(([,count])=>count>0);
+  list.innerHTML=entries.length?entries.map(([id,count])=>{const item=lootItems[id];return `<div class="loot-entry"><span>${item.name} <small>${item.rarity}</small></span><b>×${count}</b></div>`;}).join(''):'まだアイテムを持っていない';
+  if(message) document.querySelector('#loot-notice').textContent=message;
+}
+function rollEnemyDrop(position) {
+  if(Math.random()>0.68) return;
+  const roll=Math.random();
+  const pool=roll<0.06?['arcane','mystic']:roll<0.25?['storm','guardian']:['bronze','cloth'];
+  const id=pool[Math.floor(Math.random()*pool.length)];
+  const item=lootItems[id];
+  const mesh=new THREE.Group();
+  const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(0.23,1),new THREE.MeshStandardMaterial({color:item.color,emissive:item.color,emissiveIntensity:0.8,metalness:0.25,roughness:0.25}));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.035,8,24),new THREE.MeshBasicMaterial({color:item.color}));
+  ring.rotation.x=Math.PI/2; mesh.add(orb,ring); mesh.position.copy(position); mesh.position.y=0.65; scene.add(mesh);
+  worldDrops.push({id,mesh,age:0});
+  document.querySelector('#loot-notice').textContent='アイテムがドロップした！近づいて拾おう';
+}
+function updateWorldDrops(dt) {
+  for(let i=worldDrops.length-1;i>=0;i--){
+    const drop=worldDrops[i]; drop.age+=dt;
+    drop.mesh.position.y=0.65+Math.sin(drop.age*3)*0.12;
+    drop.mesh.rotation.y+=dt*1.8;
+    if(drop.mesh.position.distanceTo(player.position)<1.35){
+      inventory[drop.id]=(inventory[drop.id]||0)+1;
+      addImpactBurst(drop.mesh.position,lootItems[drop.id].color,0.55);
+      scene.remove(drop.mesh);
+      drop.mesh.traverse(obj=>{if(obj.geometry)obj.geometry.dispose();if(obj.material)obj.material.dispose();});
+      worldDrops.splice(i,1);
+      updateLootUI(lootItems[drop.id].name+'を入手！ 所持数 '+inventory[drop.id]);
+    }
+  }
+}
 function damageEnemy(enemy, amount, color='#ffb0a0') {
   const data=enemy.userData;
   if(!data.alive) return;
@@ -231,7 +275,7 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
   data.barFill.scale.x=Math.max(0.001,ratio);
   data.barFill.position.x=-0.43*(1-ratio);
   if(data.hp<=0) {
-    data.alive=false; enemy.visible=false; defeatCount++;
+    data.alive=false; enemy.visible=false; defeatCount++; rollEnemyDrop(enemy.position);
     gainExperience(50);
     document.querySelector('#defeat-count').textContent=defeatCount;
     document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'敵を撃破！次の敵を探そう';
@@ -411,6 +455,7 @@ function hitEnemies() {
       enemy.userData.alive = false;
       enemy.visible = false;
       defeatCount++;
+      rollEnemyDrop(enemy.position);
       gainExperience(50);
       document.querySelector('#defeat-count').textContent = defeatCount;
       document.querySelector('#combat-message').textContent = defeatCount === 3 ? '訓練完了！すべての敵を倒した！' : '敵を撃破！次の敵を探そう';
@@ -582,6 +627,7 @@ function animate() {
   playerMp = Math.min(playerMaxMp,playerMp+7*dt); updateMana();
   for(const type of Object.keys(spellCooldowns)) spellCooldowns[type]=Math.max(0,spellCooldowns[type]-dt);
   updateSpells(dt);
+  updateWorldDrops(dt);
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const move = new THREE.Vector3();
@@ -719,6 +765,7 @@ updatePlayerHealth();
 updateMana();
 updateProgression();
 updateEquipment();
+updateLootUI();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
