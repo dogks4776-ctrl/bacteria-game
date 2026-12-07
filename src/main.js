@@ -11,7 +11,8 @@ app.innerHTML = `
     </header>
     <main class="scene-wrap">
       <div class="scene-label"><span>FIELD 01</span><b>はじまりの草原</b></div>
-      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
+      <div id="scene" class="scene"></div><div id="combat-hud" class="combat-hud"><div class="combat-title">TRAINING FIELD</div><div>討伐 <b id="defeat-count">0</b> / 3</div><div class="combat-hint" id="combat-message">Jキーまたは攻撃ボタンで敵を攻撃</div><div class="player-health"><span>PLAYER HP</span><div class="health-track"><i id="player-hp-fill"></i></div><b id="player-hp-text">100 / 100</b></div><div class="player-mana"><span>MP</span><div class="mana-track"><i id="player-mp-fill"></i></div><b id="player-mp-text">100 / 100</b></div><div class="progress-panel"><div class="progress-top"><b id="level-label">LEVEL 1</b><span id="xp-label">EXP 0 / 100</span></div><div class="xp-track"><i id="xp-fill"></i></div><div class="stat-points" id="stat-points">強化ポイント：0</div><div class="stat-upgrades"><button id="stat-power">攻撃 +</button><button id="stat-vitality">体力 +</button><button id="stat-spirit">魔力 +</button></div><div class="stat-summary" id="stat-summary">攻撃 0 · 体力 0 · 魔力 0</div><div class="gear-panel"><b class="gear-title">装備</b><label>武器<select id="weapon-select"><option value="bronze">ブロンズソード · 通常</option><option value="storm">ストームブレード · レア</option><option value="arcane">アーケインロッド · エピック</option></select></label><label>防具<select id="armor-select"><option value="cloth">旅人の服 · 通常</option><option value="guardian">守護者の鎧 · レア</option><option value="mystic">神秘のローブ · エピック</option></select></label><div id="gear-bonus" class="gear-bonus">攻撃 ×1.00 / 魔法 ×1.00 / 防御 +0</div><div class="loot-panel"><b class="gear-title">所持アイテム</b><div id="loot-list" class="loot-list">まだアイテムを持っていない</div><div id="loot-notice" class="loot-notice">敵を倒してアイテムを集めよう</div><button id="inventory-open" class="inventory-open">インベントリを開く</button><button id="quest-open" class="inventory-open quest-open">クエスト一覧</button></div></div></div></div><section id="inventory-modal" class="inventory-modal"><div class="inventory-window"><header><div><small>ITEM STORAGE</small><h2>インベントリ</h2></div><button id="inventory-close" aria-label="閉じる">×</button></header><div id="inventory-items" class="inventory-items"></div></div></section>
+<section id="quest-modal" class="inventory-modal"><div class="inventory-window quest-window"><header><div><small>ADVENTURE LOG</small><h2>クエスト</h2></div><button id="quest-close" aria-label="閉じる">×</button></header><div id="quest-list" class="quest-list"></div></div></section><div id="respawn-notice" class="respawn-notice">力尽きた… 回復中</div>
       <div class="crosshair"></div>
       <section class="hero-copy">
         <p class="eyebrow">A NEW WORLD AWAITS</p>
@@ -249,6 +250,40 @@ function useItem(id) {
   playerHp=Math.min(playerMaxHp,playerHp+45);
   updatePlayerHealth(); updateLootUI('ヒールポーションを使ってHPを回復！');
 }
+const questData = [
+  {id:'first_hunt',title:'最初の討伐',kind:'kill',goal:2,reward:80,description:'モンスターを2体倒そう',type:'メイン'},
+  {id:'gather',title:'素材の回収',kind:'pickup',goal:1,reward:60,description:'ドロップアイテムを1個拾おう',type:'サブ'},
+  {id:'field_clear',title:'フィールドの脅威',kind:'kill',goal:3,reward:150,description:'モンスターを3体倒そう',type:'サブ'}
+];
+const questState = Object.fromEntries(questData.map(q=>[q.id,{accepted:false,progress:0,completed:false}]));
+function updateQuestProgress(kind,amount=1) {
+  for(const quest of questData) {
+    const state=questState[quest.id];
+    if(!state.accepted||state.completed||quest.kind!==kind) continue;
+    state.progress=Math.min(quest.goal,state.progress+amount);
+    if(state.progress>=quest.goal) {
+      state.completed=true;
+      gainExperience(quest.reward);
+      if(quest.id==='gather') inventory.potion=(inventory.potion||0)+1;
+      document.querySelector('#combat-message').textContent=`クエスト達成！ ${quest.title}（EXP +${quest.reward}）`;
+    }
+  }
+  renderQuests();
+  updateLootUI();
+}
+function renderQuests() {
+  const root=document.querySelector('#quest-list');
+  root.innerHTML=questData.map(q=>{
+    const st=questState[q.id];
+    const action=st.completed?'<span class="quest-status done">達成！</span>':st.accepted?'<span class="quest-status active">進行中</span>':'<button data-accept="'+q.id+'">受注する</button>';
+    const progress=st.accepted?`<div class="quest-progress"><span style="width:${st.progress/q.goal*100}%"></span></div><small>${st.progress} / ${q.goal}</small>`:'';
+    return `<article class="quest-card"><div class="quest-card-top"><span class="quest-type">${q.type}</span>${action}</div><b>${q.title}</b><p>${q.description}</p><small>報酬：EXP ${q.reward}${q.id==='gather'?' + ヒールポーション':''}</small>${progress}</article>`;
+  }).join('');
+  root.querySelectorAll('[data-accept]').forEach(button=>button.addEventListener('click',()=>{
+    const id=button.dataset.accept;questState[id].accepted=true;renderQuests();
+    document.querySelector('#combat-message').textContent=questData.find(q=>q.id===id).title+'を受注した！';
+  }));
+}
 function updateLootUI(message='') {
   const list=document.querySelector('#loot-list');
   const entries=Object.entries(inventory).filter(([,count])=>count>0);
@@ -283,6 +318,7 @@ function updateWorldDrops(dt) {
     drop.mesh.rotation.y+=dt*1.8;
     if(drop.mesh.position.distanceTo(player.position)<1.35){
       inventory[drop.id]=(inventory[drop.id]||0)+1;
+      updateQuestProgress('pickup',1);
       addImpactBurst(drop.mesh.position,lootItems[drop.id].color,0.55);
       scene.remove(drop.mesh);
       drop.mesh.traverse(obj=>{if(obj.geometry)obj.geometry.dispose();if(obj.material)obj.material.dispose();});
@@ -302,6 +338,7 @@ function damageEnemy(enemy, amount, color='#ffb0a0') {
   data.barFill.position.x=-0.43*(1-ratio);
   if(data.hp<=0) {
     data.alive=false; enemy.visible=false; defeatCount++; rollEnemyDrop(enemy.position);
+    updateQuestProgress('kill',1);
     gainExperience(50);
     document.querySelector('#defeat-count').textContent=defeatCount;
     document.querySelector('#combat-message').textContent=defeatCount===3?'訓練完了！すべての敵を倒した！':'敵を撃破！次の敵を探そう';
@@ -482,6 +519,7 @@ function hitEnemies() {
       enemy.visible = false;
       defeatCount++;
       rollEnemyDrop(enemy.position);
+      updateQuestProgress('kill',1);
       gainExperience(50);
       document.querySelector('#defeat-count').textContent = defeatCount;
       document.querySelector('#combat-message').textContent = defeatCount === 3 ? '訓練完了！すべての敵を倒した！' : '敵を撃破！次の敵を探そう';
@@ -592,6 +630,9 @@ document.querySelector('#armor-select').addEventListener('change',e=>{equippedAr
 document.querySelector('#inventory-open').addEventListener('click',()=>{updateLootUI();document.querySelector('#inventory-modal').classList.add('visible');});
 document.querySelector('#inventory-close').addEventListener('click',()=>document.querySelector('#inventory-modal').classList.remove('visible'));
 document.querySelector('#inventory-modal').addEventListener('click',e=>{if(e.target.id==='inventory-modal')e.currentTarget.classList.remove('visible');});
+document.querySelector('#quest-open').addEventListener('click',()=>{renderQuests();document.querySelector('#quest-modal').classList.add('visible');});
+document.querySelector('#quest-close').addEventListener('click',()=>document.querySelector('#quest-modal').classList.remove('visible'));
+document.querySelector('#quest-modal').addEventListener('click',e=>{if(e.target.id==='quest-modal')e.currentTarget.classList.remove('visible');});
 
 document.querySelector('#mobile-dodge').addEventListener('pointerdown', triggerDodge);
 const joystick = document.querySelector('#joystick');
@@ -796,6 +837,7 @@ updateMana();
 updateProgression();
 updateEquipment();
 updateLootUI();
+renderQuests();
 animate();
 
 document.querySelector('#start-button').addEventListener('click', () => creator.classList.add('open'));
