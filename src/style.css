@@ -73,3 +73,9 @@ button { font: inherit; }
   .creator-card { padding: 20px; }
   .creator-heading h2 { font-size: 20px; }
 }
+
+.combat-hud { position: absolute; z-index: 2; top: 22px; right: 24px; min-width: 174px; padding: 12px 15px; border: 1px solid rgba(180,220,230,.28); border-radius: 7px; color: #f2f7fa; background: rgba(12,20,30,.62); backdrop-filter: blur(8px); font-size: 11px; line-height: 1.8; pointer-events: none; }
+.combat-title { color: #9ce9d7; font-size: 9px; letter-spacing: .16em; font-weight: 800; }
+.combat-hud b { color: #fff; font-size: 15px; }
+.combat-hint { max-width: 210px; margin-top: 3px; color: rgba(235,243,248,.68); font-size: 9px; }
+@media (max-width: 700px) { .combat-hud { top: 12px; right: 12px; min-width: 138px; padding: 8px 10px; font-size: 10px; } .combat-hint { max-width: 145px; font-size: 8px; } }
